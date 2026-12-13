@@ -1,0 +1,54 @@
+import type { Prisma, User } from "@prisma/client";
+import { prisma } from "./db";
+import { serializeDoc, toListItem, type DocListItem } from "./types";
+
+export interface ListDocumentsOptions {
+  limit?: number;
+  status?: string | null;
+  type?: string | null;
+  q?: string | null;
+}
+
+export async function listDocuments(
+  user: User,
+  options: ListDocumentsOptions = {}
+): Promise<DocListItem[]> {
+  const where: Prisma.DocumentWhereInput = user.role === "admin" ? {} : { ownerId: user.id };
+
+  if (options.status) where.status = options.status;
+  if (options.type) where.docType = options.type;
+  const q = options.q?.trim();
+  if (q) {
+    where.OR = [
+      { filename: { contains: q } },
+      { summary: { contains: q } },
+      { fieldsJson: { contains: q } },
+    ];
+  }
+
+  const docs = await prisma.document.findMany({
+    where,
+    orderBy: { createdAt: "desc" },
+    take: Math.min(options.limit ?? 100, 200),
+    select: {
+      id: true,
+      ownerId: true,
+      filename: true,
+      mimeType: true,
+      size: true,
+      storageKey: true,
+      status: true,
+      error: true,
+      summary: true,
+      docType: true,
+      fieldsJson: true,
+      pages: true,
+      createdAt: true,
+      updatedAt: true,
+      owner: { select: { name: true } },
+      _count: { select: { questions: true } },
+    },
+  });
+
+  return docs.map((row) => toListItem(serializeDoc({ ...row, text: "" })));
+}

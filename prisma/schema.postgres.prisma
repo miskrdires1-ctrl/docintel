@@ -1,0 +1,88 @@
+// PostgreSQL variant used for production deployment.
+// Keep models in sync with prisma/schema.prisma (only the provider differs).
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String     @id @default(cuid())
+  email        String     @unique
+  name         String
+  passwordHash String
+  role         String     @default("member") // admin | member
+  createdAt    DateTime   @default(now())
+  sessions     Session[]
+  documents    Document[]
+  questions    Question[]
+  activities   Activity[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Document {
+  id         String     @id @default(cuid())
+  ownerId    String
+  filename   String
+  mimeType   String
+  size       Int
+  storageKey String
+  status     String     @default("processing") // processing | ready | failed
+  error      String?
+  text       String     @default("")
+  summary    String?
+  docType    String? // invoice | contract | receipt | statement | report | other
+  fieldsJson String     @default("{}")
+  pages      Int?
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+  owner      User       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  questions  Question[]
+  activities Activity[]
+
+  @@index([ownerId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model Question {
+  id         String   @id @default(cuid())
+  documentId String
+  userId     String
+  question   String
+  answer     String
+  provider   String   @default("mock")
+  createdAt  DateTime @default(now())
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([documentId])
+}
+
+model Activity {
+  id         String    @id @default(cuid())
+  documentId String?
+  userId     String?
+  type       String // uploaded | processed | failed | viewed | asked | exported | deleted
+  meta       String?
+  createdAt  DateTime  @default(now())
+  document   Document? @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  user       User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([documentId])
+  @@index([userId])
+  @@index([createdAt])
+}
