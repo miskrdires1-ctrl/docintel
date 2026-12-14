@@ -44,6 +44,16 @@ Demo accounts created by the seed:
 
 Change these before any real deployment. Login page has one-click fill buttons for both.
 
+## How to see it
+
+- **Locally:** open **http://localhost:3000** while the server is running (`npm run dev`, or the launcher below).
+- **One click — local + public HTTPS URL (Windows):** double-click **`view.cmd`** in the project folder (or run `npm run share`). It starts the production server, opens a Cloudflare Quick Tunnel, and prints both:
+  - `Local:  http://localhost:3000`
+  - `Public: https://<random>.trycloudflare.com`
+- **Stop sharing:** double-click **`stop-share.cmd`**.
+
+The public tunnel URL is temporary: it changes on each launch and stays online only while the server and `cloudflared` are running. Uploaded files always go to Cloudflare R2 when `R2_*` is configured. See `DEPLOYMENT.md` for permanent hosting.
+
 ## Scripts
 
 | Command             | What it does                                            |

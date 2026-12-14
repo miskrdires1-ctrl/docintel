@@ -10,6 +10,7 @@
     "db:seed": "tsx --env-file=.env scripts/seed.ts",
     "setup": "prisma db push && tsx --env-file=.env scripts/seed.ts",
     "setup:r2": "tsx --env-file=.env scripts/r2-setup.ts",
+    "share": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/share.ps1",
     "postinstall": "prisma generate"
   },
   "dependencies": {

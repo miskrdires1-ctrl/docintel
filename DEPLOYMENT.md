@@ -28,6 +28,8 @@ The app talks to R2 through the S3 API (`@aws-sdk/client-s3`, endpoint `https://
 
 For a quick shareable HTTPS URL without a server/host account, run the app locally and put a Cloudflare Quick Tunnel in front of it:
 
+On Windows the included launcher does everything for you: double-click `view.cmd` (or `npm run share`). It starts the production server if needed, opens the Quick Tunnel, and prints the local and public URLs. `stop-share.cmd` stops both. Or run manually:
+
 ```bash
 cloudflared tunnel --url http://localhost:3000
 ```
