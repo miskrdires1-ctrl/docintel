@@ -9,6 +9,9 @@ const nextConfig: NextConfig = {
     "@prisma/client",
     "exceljs",
   ],
+  outputFileTracingIncludes: {
+    "/api/documents": ["./assets/tessdata/**/*"],
+  },
 };
 
 export default nextConfig;

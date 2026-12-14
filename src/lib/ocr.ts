@@ -9,13 +9,18 @@ const globalForOcr = globalThis as unknown as { __docintelWorker?: Promise<Worke
 
 async function getWorker(): Promise<Worker> {
   if (!globalForOcr.__docintelWorker) {
-    // Serverless runtimes (Vercel) only allow writes under the OS temp dir.
-    const cachePath = process.env.VERCEL
+    // Serverless runtimes (Vercel) only allow writes under the OS temp dir, so the
+    // language data is bundled with the function instead of downloaded per cold start.
+    const onVercel = Boolean(process.env.VERCEL);
+    const cachePath = onVercel
       ? path.join(os.tmpdir(), "tessdata")
       : path.join(process.cwd(), "data", "tessdata");
     await fs.mkdir(cachePath, { recursive: true });
-    globalForOcr.__docintelWorker = createWorker("eng", 1, { cachePath, gzip: true }).catch(
-      (error) => {
+    globalForOcr.__docintelWorker = createWorker("eng", 1, {
+      cachePath,
+      gzip: true,
+      ...(onVercel ? { langPath: path.join(process.cwd(), "assets", "tessdata") } : {}),
+    }).catch((error) => {
         globalForOcr.__docintelWorker = undefined;
         throw error;
       }

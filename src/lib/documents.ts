@@ -2,6 +2,16 @@ import type { Prisma, User } from "@prisma/client";
 import { prisma } from "./db";
 import { serializeDoc, toListItem, type DocListItem } from "./types";
 
+const STALE_PROCESSING_MS = 5 * 60 * 1000;
+
+export async function failStaleProcessing() {
+  const cutoff = new Date(Date.now() - STALE_PROCESSING_MS);
+  await prisma.document.updateMany({
+    where: { status: "processing", updatedAt: { lt: cutoff } },
+    data: { status: "failed", error: "Processing timed out. Try uploading again." },
+  });
+}
+
 export interface ListDocumentsOptions {
   limit?: number;
   status?: string | null;
@@ -13,6 +23,7 @@ export async function listDocuments(
   user: User,
   options: ListDocumentsOptions = {}
 ): Promise<DocListItem[]> {
+  await failStaleProcessing();
   const where: Prisma.DocumentWhereInput = user.role === "admin" ? {} : { ownerId: user.id };
 
   if (options.status) where.status = options.status;

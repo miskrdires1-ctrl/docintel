@@ -5,6 +5,7 @@ import { canAccessDocument } from "@/lib/auth";
 import { deleteObject } from "@/lib/storage";
 import { logActivity, logViewOnce } from "@/lib/audit";
 import { serializeDoc, parseFields } from "@/lib/types";
+import { failStaleProcessing } from "@/lib/documents";
 
 export async function GET(
   _request: Request,
@@ -13,6 +14,7 @@ export async function GET(
   const auth = await requireApiUser();
   if (!auth.user) return auth.response;
   const { id } = await params;
+  await failStaleProcessing();
 
   const doc = await prisma.document.findUnique({
     where: { id },
@@ -65,7 +67,8 @@ export async function DELETE(
 
   const doc = await prisma.document.findUnique({ where: { id } });
   if (!doc || !canAccessDocument(auth.user, doc)) return notFound("Document not found.");
-  if (doc.status === "processing") {
+  const staleBefore = Date.now() - 5 * 60 * 1000;
+  if (doc.status === "processing" && doc.updatedAt.getTime() > staleBefore) {
     return badRequest("This document is still processing. Try again in a moment.");
   }
 
