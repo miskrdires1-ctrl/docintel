@@ -10,7 +10,10 @@ const nextConfig: NextConfig = {
     "exceljs",
   ],
   outputFileTracingIncludes: {
-    "/api/documents": ["./assets/tessdata/**/*"],
+    "/api/documents": [
+      "./assets/tessdata/**/*",
+      "./node_modules/tesseract.js-core/**/*",
+    ],
   },
 };
 

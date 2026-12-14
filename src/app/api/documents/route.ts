@@ -136,4 +136,4 @@ export async function POST(request: Request) {
 }
 
 export const runtime = "nodejs";
-export const maxDuration = 60;
+export const maxDuration = 120;
