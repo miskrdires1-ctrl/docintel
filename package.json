@@ -7,9 +7,9 @@
     "build": "prisma generate && next build",
     "start": "next start",
     "db:push": "prisma db push",
-    "db:seed": "tsx scripts/seed.ts",
-    "setup": "prisma db push && tsx scripts/seed.ts",
-    "setup:r2": "tsx scripts/r2-setup.ts",
+    "db:seed": "tsx --env-file=.env scripts/seed.ts",
+    "setup": "prisma db push && tsx --env-file=.env scripts/seed.ts",
+    "setup:r2": "tsx --env-file=.env scripts/r2-setup.ts",
     "postinstall": "prisma generate"
   },
   "dependencies": {

@@ -87,7 +87,7 @@ Without `AI_API_KEY` the deterministic mock provider is used — the app remains
 
 ## Architecture notes
 
-- **Storage abstraction** — `src/lib/storage.ts` switches between local disk and R2 based on `R2_*` variables. Both modes are verified locally (local end-to-end; R2 code path requires credentials).
+- **Storage abstraction** — `src/lib/storage.ts` switches between local disk and R2 based on `R2_*` variables. Both modes are verified end-to-end (local disk, and R2 against a live bucket: seed, proxy download, upload/processing, delete).
 - **Dual Prisma schema** — SQLite for zero-setup dev (`prisma/schema.prisma`), PostgreSQL for production (`prisma/schema.postgres.prisma`). JSON payloads are stored as strings for cross-dialect compatibility.
 - **File access** — uploads are served only through an authenticated route; neither the R2 bucket nor `data/uploads` should be public.
 - **Sessions** — DB-backed, httpOnly, `sameSite=lax`, 30-day expiry with cleanup on login.
