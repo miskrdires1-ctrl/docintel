@@ -20,7 +20,14 @@ export const loginSchema = z.object({
 });
 
 function useSecureCookies() {
-  return (process.env.APP_URL ?? "").startsWith("https://");
+  const appUrl =
+    process.env.APP_URL ||
+    (process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+      : process.env.VERCEL_URL
+        ? `https://${process.env.VERCEL_URL}`
+        : "");
+  return appUrl.startsWith("https://");
 }
 
 export async function hashPassword(password: string) {

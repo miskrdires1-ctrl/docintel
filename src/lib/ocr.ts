@@ -1,4 +1,5 @@
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { createWorker } from "tesseract.js";
 import type { Worker } from "tesseract.js";
@@ -8,7 +9,10 @@ const globalForOcr = globalThis as unknown as { __docintelWorker?: Promise<Worke
 
 async function getWorker(): Promise<Worker> {
   if (!globalForOcr.__docintelWorker) {
-    const cachePath = path.join(process.cwd(), "data", "tessdata");
+    // Serverless runtimes (Vercel) only allow writes under the OS temp dir.
+    const cachePath = process.env.VERCEL
+      ? path.join(os.tmpdir(), "tessdata")
+      : path.join(process.cwd(), "data", "tessdata");
     await fs.mkdir(cachePath, { recursive: true });
     globalForOcr.__docintelWorker = createWorker("eng", 1, { cachePath, gzip: true }).catch(
       (error) => {

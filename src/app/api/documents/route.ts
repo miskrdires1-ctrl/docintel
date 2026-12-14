@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 import { prisma } from "@/lib/db";
 import { requireApiUser, badRequest } from "@/lib/api";
 import { putObject } from "@/lib/storage";
-import { enqueueProcessing } from "@/lib/process";
+import { enqueueProcessing, processDocument } from "@/lib/process";
 import { logActivity } from "@/lib/audit";
 import { sanitizeFilename } from "@/lib/utils";
 import { serializeDoc, toListItem } from "@/lib/types";
@@ -111,8 +111,18 @@ export async function POST(request: Request) {
         type: "uploaded",
         meta: { filename, size: buffer.length },
       });
-      enqueueProcessing(id);
-      created.push(toListItem(serializeDoc(doc)));
+      if (process.env.VERCEL) {
+        // Serverless functions freeze after the response, so process inline.
+        await processDocument(id);
+        const fresh = await prisma.document.findUnique({
+          where: { id },
+          include: { owner: { select: { name: true } }, _count: { select: { questions: true } } },
+        });
+        created.push(toListItem(serializeDoc(fresh ?? doc)));
+      } else {
+        enqueueProcessing(id);
+        created.push(toListItem(serializeDoc(doc)));
+      }
     } catch {
       errors.push(`${file.name}: upload failed.`);
     }
@@ -126,3 +136,4 @@ export async function POST(request: Request) {
 }
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
