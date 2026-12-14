@@ -75,6 +75,26 @@ npm start              # listens on $PORT, default 3000
 
 Put Nginx/Caddy/Cloudflare in front for TLS, set `APP_URL=https://…`, and run behind a process manager (systemd, PM2, etc.).
 
+## 3b. Vercel (serverless) + Neon Postgres
+
+The project is Vercel-ready and runs at **https://docintel-pi.vercel.app** with a Neon Postgres database and the Cloudflare R2 bucket above.
+
+1. Create a Neon project and copy its pooled connection string (`postgresql://…@ep-….neon.tech/neondb?sslmode=require`). Vercel functions have no persistent disk, so SQLite cannot be used there.
+2. Create the Vercel project (framework preset: Next.js, root directory: repo root). Set environment variables for Production/Preview/Development:
+   - `DATABASE_URL` — the Neon connection string
+   - `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`
+3. Push the schema and seed from your machine:
+   ```bash
+   DATABASE_URL="postgresql://…" npx prisma generate --schema prisma/schema.postgres.prisma
+   DATABASE_URL="postgresql://…" npx prisma db push --skip-generate --schema prisma/schema.postgres.prisma
+   DATABASE_URL="postgresql://…" npx tsx --env-file=.env scripts/seed.ts   # R2_* still needed for file upload
+   ```
+4. Deploy: `vercel deploy --prod` (or connect the GitHub repo for auto-deploys).
+
+Build/runtime adaptations already in the repo: `scripts/prisma-generate.mjs` selects the Postgres schema automatically when `DATABASE_URL` starts with `postgres`; uploads are processed inline inside the request when `process.env.VERCEL` is set (no persistent background queue); the OCR worker caches to `/tmp` and the gzipped English traineddata plus `tesseract.js-core` wasm are traced into the upload function via `outputFileTracingIncludes`; secure cookies are derived from Vercel's URL env vars.
+
+Vercel limits to know: request body up to **4.5 MB** on Hobby (uploads above that need direct-to-R2 upload), upload function `maxDuration = 120` seconds, and documents stuck in `processing` for over 5 minutes are marked failed (and can then be deleted).
+
 ## 4. AI provider (optional)
 
 Any OpenAI-compatible endpoint works:
