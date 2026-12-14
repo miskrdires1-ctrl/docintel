@@ -24,6 +24,16 @@ npm run setup:r2
 
 The app talks to R2 through the S3 API (`@aws-sdk/client-s3`, endpoint `https://<account-id>.r2.cloudflarestorage.com`). It does not require Wrangler.
 
+## 1b. Temporary public URL (Cloudflare Quick Tunnel)
+
+For a quick shareable HTTPS URL without a server/host account, run the app locally and put a Cloudflare Quick Tunnel in front of it:
+
+```bash
+cloudflared tunnel --url http://localhost:3000
+```
+
+Cloudflare prints a `https://<random>.trycloudflare.com` URL that proxies to your machine. This is a preview only: it stays up only while both the app and `cloudflared` are running, and it is not a substitute for the deployments below. Files are still stored in R2 when `R2_*` is configured, and `APP_URL` should be set to the tunnel origin if you want secure cookies (the tunnel URL is HTTPS; adjust `APP_URL` accordingly after the URL is assigned, then restart the app).
+
 ## 2. Docker Compose (app + PostgreSQL)
 
 `Dockerfile` and `docker-compose.yml` are included. On start the container generates the PostgreSQL Prisma client, runs `prisma db push` against `prisma/schema.postgres.prisma`, then starts `next start`.
