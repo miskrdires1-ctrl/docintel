@@ -1,4 +1,5 @@
 import type { DocType } from "./constants";
+import type { LineItem } from "./types";
 
 const DATE_SRC = String.raw`([A-Z][a-z]+ \d{1,2},? \d{4}|\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}|\d{4}-\d{2}-\d{2})`;
 
@@ -38,7 +39,88 @@ function firstLineTitleCase(value: string) {
   return fixAcronyms(titled);
 }
 
-function cleanValue(value: string | undefined | null) {
+const LINE_ITEM_EXCLUDE =
+  /\b(sub\s*-?\s*total|total|sales\s+tax|tax|vat|gst|balance|amount\s+due|discount|shipping|thank\s+you|qty|quantity|description|unit\s+price|unit\s+cost|rate|invoice|page\s+\d)\b/i;
+
+function parseAmount(raw: string | undefined | null): number | null {
+  if (!raw) return null;
+  const match = raw.replace(/,/g, "").match(/-?\d+(?:\.\d+)?/);
+  if (!match) return null;
+  const num = Number(match[0]);
+  return Number.isFinite(num) ? num : null;
+}
+
+function cleanItemDescription(raw: string) {
+  return raw
+    .replace(/^[\s•*\-–—]+/, "")
+    .replace(/[\s,;:.\-–—]+$/, "")
+    .replace(/\s{2,}/g, " ")
+    .trim()
+    .slice(0, 120);
+}
+
+export function extractLineItems(text: string): LineItem[] {
+  const lines = text
+    .split("\n")
+    .map((line) => line.replace(/\s+$/, "").trim())
+    .filter(Boolean);
+
+  const items: LineItem[] = [];
+  const amountSrc = String.raw`[$€£]\s?[\d,]+(?:\.\d{2})?|\d[\d,]*\.\d{2}`;
+  const tableRow = new RegExp(
+    String.raw`^(.{3,100}?)\s{1,}(?:x\s*)?(\d{1,5})\s+(?:[$€£]\s?)?[\d,]+(?:\.\d{2})?\s+(${amountSrc})$`
+  );
+  const simpleRow = new RegExp(String.raw`^([A-Za-z0-9][^$€£]{2,95}?)\s{1,}(${amountSrc})$`);
+
+  let start = 0;
+  let end = lines.length;
+  const headerIndex = lines.findIndex(
+    (line) => /description|item/i.test(line) && /(qty|quantity)/i.test(line) && /(rate|price|amount)/i.test(line)
+  );
+  if (headerIndex >= 0) {
+    start = headerIndex + 1;
+    for (let i = start; i < lines.length; i += 1) {
+      if (/^(sub\s*-?\s*total|total|tax|sales\s+tax|amount\s+due|balance)\b/i.test(lines[i])) {
+        end = i;
+        break;
+      }
+    }
+  }
+
+  for (let i = start; i < end && items.length < 60; i += 1) {
+    const line = lines[i];
+    if (line.length < 6 || line.length > 140 || LINE_ITEM_EXCLUDE.test(line)) continue;
+
+    const table = tableRow.exec(line);
+    if (table) {
+      const description = cleanItemDescription(table[1]);
+      const amount = parseAmount(table[3]);
+      if (description.length >= 2 && amount != null) {
+        items.push({
+          description,
+          quantity: parseAmount(table[2]),
+          unitPrice: null,
+          amount,
+        });
+        continue;
+      }
+    }
+
+    const simple = simpleRow.exec(line);
+    if (simple) {
+      const description = cleanItemDescription(simple[1]);
+      const amount = parseAmount(simple[2]);
+      const hasCurrency = /[$€£]/.test(simple[2]);
+      if (description.length >= 3 && amount != null && (hasCurrency || /\.\d{2}$/.test(simple[2]))) {
+        items.push({ description, quantity: null, unitPrice: null, amount });
+      }
+    }
+  }
+
+  return items;
+}
+
+export function cleanValue(value: string | undefined | null) {
   if (!value) return undefined;
   const cleaned = value
     .replace(/\s*\([^)]*\)\s*/g, " ")
@@ -125,6 +207,24 @@ export function extractFields(text: string): Record<string, string> {
     fields.total = totalMatch[1].replace(/\s+/g, "");
     const symbol = fields.total[0];
     if (CURRENCY_CODES[symbol]) fields.currency = CURRENCY_CODES[symbol];
+  }
+
+  const subtotalMatch = text.match(
+    /\bsub\s*-?\s*total\b\s*[:\-]?\s*([$€£]?\s?\d[\d,]*(?:\.\d{2})?)/i
+  );
+  if (subtotalMatch) {
+    fields.subtotal = subtotalMatch[1].replace(/\s+/g, "");
+    const symbol = fields.subtotal[0];
+    if (!fields.currency && CURRENCY_CODES[symbol]) fields.currency = CURRENCY_CODES[symbol];
+  }
+
+  const taxMatch = text.match(
+    /\b(?:sales\s+|vat\s+|gst\s+)?tax\b(?:\s*\([^)]*\))?\s*[:\-]?\s*([$€£]?\s?\d[\d,]*(?:\.\d{2})?)/i
+  );
+  if (taxMatch) {
+    fields.tax = taxMatch[1].replace(/\s+/g, "");
+    const symbol = fields.tax[0];
+    if (!fields.currency && CURRENCY_CODES[symbol]) fields.currency = CURRENCY_CODES[symbol];
   }
 
   const paymentTerms = text.match(/(?:payment\s*terms?|terms)\s*[:\-]?\s*(net\s*\d+)/i) ?? text.match(/\bnet\s*\d+\b/i);
@@ -249,7 +349,7 @@ const STOP_WORDS = new Set(
   )
 );
 
-function tokenize(input: string) {
+export function tokenize(input: string) {
   return (input.toLowerCase().match(/[a-z0-9][a-z0-9'$€£.,-]*/g) ?? [])
     .map((token) => token.replace(/[.,]+$/, ""))
     .filter((token) => token.length > 1 && !STOP_WORDS.has(token));

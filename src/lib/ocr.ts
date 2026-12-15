@@ -42,28 +42,55 @@ export async function extractPdfText(buffer: Buffer) {
   return { text, pages: result.totalPages };
 }
 
-async function ocrPdf(buffer: Buffer, maxPages = 5) {
+export interface ExtractOptions {
+  maxOcrPages?: number;
+  onStage?: (stage: string, info?: { pagesTotal?: number | null }) => void | Promise<void>;
+  onPage?: (processed: number, total: number | null) => void | Promise<void>;
+}
+
+async function ocrPdf(
+  buffer: Buffer,
+  maxPages: number,
+  totalHint: number | null,
+  onPage?: ExtractOptions["onPage"]
+) {
   const mod = (await import("pdf-to-img")) as unknown as {
     pdf: (input: Uint8Array, options?: { scale?: number }) => Promise<AsyncIterable<Buffer>>;
   };
   const doc = await mod.pdf(new Uint8Array(buffer), { scale: 2 });
   const chunks: string[] = [];
   let count = 0;
-  for await (const page of doc) {
-    chunks.push(await ocrImage(page));
+  let truncated = false;
+  const iterator = (doc as AsyncIterable<Buffer>)[Symbol.asyncIterator]();
+  for (;;) {
+    const next = await iterator.next();
+    if (next.done) break;
+    if (count >= maxPages) {
+      truncated = true;
+      break;
+    }
+    chunks.push(await ocrImage(next.value));
     count += 1;
-    if (count >= maxPages) break;
+    await onPage?.(count, totalHint);
   }
-  return { text: chunks.join("\n\n"), pages: count };
+  return { text: chunks.join("\n\n"), pages: count, truncated };
 }
 
 export interface ExtractedText {
   text: string;
   pages: number | null;
+  pagesTotal: number | null;
+  truncated: boolean;
   method: "text" | "ocr";
 }
 
-export async function extractFromFile(buffer: Buffer, mimeType: string): Promise<ExtractedText> {
+export async function extractFromFile(
+  buffer: Buffer,
+  mimeType: string,
+  options: ExtractOptions = {}
+): Promise<ExtractedText> {
+  const maxOcrPages = Math.max(1, options.maxOcrPages ?? 5);
+
   if (mimeType === "application/pdf") {
     let text = "";
     let pages: number | null = null;
@@ -76,24 +103,32 @@ export async function extractFromFile(buffer: Buffer, mimeType: string): Promise
     }
 
     if (text.trim().length >= 60) {
-      return { text, pages, method: "text" };
+      return { text, pages, pagesTotal: pages, truncated: false, method: "text" };
     }
 
     try {
-      const result = await ocrPdf(buffer);
+      await options.onStage?.("ocr", { pagesTotal: pages });
+      const result = await ocrPdf(buffer, maxOcrPages, pages, options.onPage);
       if (result.text.trim().length > text.trim().length) {
         text = result.text;
       }
-      pages = pages ?? result.pages;
-      return { text, pages, method: "ocr" };
+      return {
+        text,
+        pages: result.pages,
+        pagesTotal: pages ?? result.pages,
+        truncated: result.truncated,
+        method: "ocr",
+      };
     } catch (error) {
       if (!text.trim()) throw error;
-      return { text, pages, method: "text" };
+      return { text, pages, pagesTotal: pages, truncated: false, method: "text" };
     }
   }
 
+  await options.onStage?.("ocr", { pagesTotal: 1 });
   const text = await ocrImage(buffer);
-  return { text, pages: 1, method: "ocr" };
+  await options.onPage?.(1, 1);
+  return { text, pages: 1, pagesTotal: 1, truncated: false, method: "ocr" };
 }
 
 export function cleanText(text: string) {

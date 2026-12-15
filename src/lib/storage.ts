@@ -8,6 +8,7 @@ import {
   HeadBucketCommand,
   CreateBucketCommand,
 } from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 const localRoot = path.join(process.cwd(), "data", "uploads");
 
@@ -71,6 +72,17 @@ export async function putObject(key: string, body: Uint8Array, contentType: stri
   const filePath = safeLocalPath(key);
   await fs.mkdir(path.dirname(filePath), { recursive: true });
   await fs.writeFile(filePath, body);
+}
+
+export async function presignPut(key: string, contentType: string, expiresIn = 600) {
+  const config = r2Config();
+  if (!config) return null;
+  const command = new PutObjectCommand({
+    Bucket: config.bucket,
+    Key: key,
+    ContentType: contentType,
+  });
+  return getSignedUrl(clientFor(config), command, { expiresIn });
 }
 
 export async function getObject(key: string): Promise<Buffer> {

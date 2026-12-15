@@ -2,9 +2,12 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { badRequest, notFound, requireApiUser } from "@/lib/api";
 import { canAccessDocument } from "@/lib/auth";
-import { buildCsv, buildXlsx } from "@/lib/export";
+import { buildCsv, buildJson, buildXlsx } from "@/lib/export";
 import { logActivity } from "@/lib/audit";
 import { sanitizeFilename } from "@/lib/utils";
+
+const FORMATS = ["csv", "xlsx", "json"] as const;
+type Format = (typeof FORMATS)[number];
 
 export async function GET(
   request: Request,
@@ -14,7 +17,10 @@ export async function GET(
   if (!auth.user) return auth.response;
   const { id } = await params;
 
-  const format = new URL(request.url).searchParams.get("format") === "xlsx" ? "xlsx" : "csv";
+  const requested = new URL(request.url).searchParams.get("format")?.toLowerCase();
+  const format: Format = (FORMATS as readonly string[]).includes(requested ?? "")
+    ? (requested as Format)
+    : "csv";
 
   const doc = await prisma.document.findUnique({
     where: { id },
@@ -33,6 +39,16 @@ export async function GET(
     meta: { format },
   });
 
+  if (format === "json") {
+    return new NextResponse(JSON.stringify(buildJson(doc, doc.owner?.name), null, 2), {
+      headers: {
+        "Content-Type": "application/json; charset=utf-8",
+        "Content-Disposition": `attachment; filename="${base}.json"`,
+        "Cache-Control": "private, no-store",
+      },
+    });
+  }
+
   if (format === "csv") {
     const csv = buildCsv(doc, doc.owner?.name);
     return new NextResponse(csv, {
@@ -44,7 +60,7 @@ export async function GET(
     });
   }
 
-  const buffer = await buildXlsx(doc, doc.owner?.name);
+  const buffer = await buildXlsx([{ doc, ownerName: doc.owner?.name }]);
   return new NextResponse(new Uint8Array(buffer), {
     headers: {
       "Content-Type":

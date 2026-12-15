@@ -20,7 +20,7 @@ export default async function SearchPage({
         title="Search"
         description="Full-text search across the documents in your workspace."
       />
-      <SearchClient initialQuery={q ?? ""} />
+      <SearchClient initialQuery={q ?? ""} isAdmin={user.role === "admin"} />
     </div>
   );
 }

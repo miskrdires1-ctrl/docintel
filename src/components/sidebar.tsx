@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Files,
+  KeyRound,
   LayoutDashboard,
   LogOut,
   ScanText,
@@ -37,6 +38,7 @@ function navItems(role: string) {
   if (role === "admin") {
     items.push({ href: "/app/team", label: "Team & access", icon: Users });
   }
+  items.push({ href: "/app/account", label: "Account", icon: KeyRound });
   return items;
 }
 

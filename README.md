@@ -4,14 +4,18 @@ Upload PDFs, scans, invoices and contracts; DocIntel extracts text (with OCR for
 
 ## Features
 
-- **PDF & image uploads** — PDF, PNG, JPG, WEBP, TIFF, up to 20 MB per file, drag & drop with per-file progress.
-- **OCR & text extraction** — embedded PDF text via `unpdf`; scanned PDFs are rasterized (`pdf-to-img`) and OCR'd with Tesseract.js. Images are OCR'd directly.
-- **AI summaries** — every document gets a short brief. Uses an OpenAI-compatible LLM when `AI_API_KEY` is set, otherwise a deterministic local mock (works fully offline).
-- **Structured fields** — invoice/receipt numbers, dates, due dates, totals, currency, vendor, customer, parties, effective date, term, payment terms, email, phone, address, fee.
-- **Full-text search** — across extracted text, filenames and fields, with highlighted snippets and type filters.
-- **Ask questions** — per-document Q&A grounded in the document text; history is saved.
-- **Accounts & permissions** — cookie session auth, `admin`/`member` roles, per-document access (members see only their own files), full activity history, admin-only team page.
-- **Export** — CSV (UTF-8 BOM for Excel) and multi-sheet XLSX (overview, fields, extracted text).
+- **Uploads** — PDF, PNG, JPG, WEBP, TIFF, up to 50 MB per file and 20 files per batch, drag & drop with per-file progress. When R2 is configured the browser uploads directly to R2 via presigned PUT; otherwise files go through a multipart route to local disk. A **Reprocess** button re-runs any document.
+- **OCR & live progress** — embedded PDF text via `unpdf`; scanned PDFs are rasterized (`pdf-to-img`) and OCR'd with Tesseract.js. The first `OCR_MAX_PAGES` pages (default 5) are OCR'd; extra pages are reported as truncated. Processing shows live stage progress (`OCR 2/5`, `Analyzing…`) in the UI.
+- **AI summaries & structured extraction** — OpenAI-compatible LLM returns JSON validated with Zod (fields, line items, field confidence) with a deterministic regex/mock fallback. Extracts invoice/receipt numbers, dates, due dates, subtotal, tax, total, currency, vendor, customer, parties, effective date, term, payment terms, email, phone, address, fee, plus line items (description, quantity, unit price, amount).
+- **Confidence & review workflow** — every field carries a confidence score, source (`regex`/`llm`/`user`) and verified flag. Fields are editable inline; documents are auto-flagged `needs_review` on low confidence, validation errors (total ≠ subtotal + tax, unparsable dates, due before date, invalid currency, negative totals, missing required template fields) and can be approved/rejected manually.
+- **Duplicate detection** — SHA-256 file hash on upload plus vendor + invoice number + total matching across processed documents.
+- **Extraction templates** — admins define extra fields per document type (name, label, required). Templates are passed to the LLM prompt and required fields that are missing flag the document.
+- **Search** — full-text across extracted text, filenames, fields and tags with highlighted snippets. Filters: type, review status, processing status, owner (admin), tag, uploaded date range and total amount range. Saved searches live in the browser (localStorage).
+- **Q&A** — per-document questions grounded in page-aware chunks with page citations. The dashboard adds **Ask across documents**: deterministic totals, spend by vendor, spend by month, overdue/due-soon invoices, largest/smallest, averages and counts computed from extracted fields.
+- **Collaboration** — cookie session auth, `admin`/`member` roles, per-document access, tags, comments, full activity history, admin team page, account page with password change (other sessions are signed out).
+- **Exports** — CSV, JSON and XLSX with Documents, Line items, Extracted fields (with confidence/source/verified) and extracted-text sheets. Bulk export selected documents from the Documents table.
+- **Dashboard analytics** — spend by vendor, spend by month, invoices overdue/due soon, processing success rate, needs-review and duplicate counts.
+- **Webhooks** — optional `document.processed` / `document.failed` POSTs to `WEBHOOK_URL`, signed with HMAC-SHA256 when `WEBHOOK_SECRET` is set (`X-DocIntel-Signature`).
 
 ## Stack
 
@@ -75,19 +79,22 @@ See `.env.example`. Everything except `DATABASE_URL` and `APP_URL` is optional.
 | `DATABASE_URL` | `file:../data/app.db` locally; a `postgresql://` URL in production |
 | `APP_URL` | Public origin. Cookies are marked `secure` only for `https://` URLs |
 | `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL` | OpenAI-compatible LLM. Without `AI_API_KEY` the deterministic mock is used |
-| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | Cloudflare R2 storage. Without these, files go to `data/uploads` |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | Cloudflare R2 storage. Without these, files go to `data/uploads` and uploads use the multipart route |
+| `OCR_MAX_PAGES` | Page cap for OCR of scanned PDFs (default `5`); extra pages set the truncated flag |
+| `WEBHOOK_URL`, `WEBHOOK_SECRET` | Optional webhook receiver for `document.processed` / `document.failed`; the secret enables HMAC-SHA256 signing |
 
 Health check: `GET /api/health` reports storage kind (`local`/`r2`) and AI mode (`mock`/`llm`).
 
 ## How processing works
 
-1. Upload stores the file (disk or R2) and creates a `processing` document row.
-2. An in-process queue (concurrency 1) extracts text — PDF text layer first, OCR fallback for scans.
-3. Heuristic extraction/classification runs, then optionally the LLM refines summary and fields (JSON mode, 45 s timeout, silent fallback to heuristics).
-4. The document flips to `ready` (or `failed` with an error message), with `processed`/`failed` activity entries.
-5. The UI polls while processing is in flight.
+1. Upload creates a `processing` document row. With R2, the browser gets a presigned PUT URL, uploads directly, then calls `/api/uploads/complete` (magic-byte, size and SHA-256 checks, duplicate lookup). Without R2, files are multipart-uploaded to `/api/documents`.
+2. Processing is scheduled in the background: `after()` on Vercel serverless, an in-process queue locally. The document records its stage (`extracting` / `ocr` / `analyzing`) and per-page progress, which the UI polls.
+3. Text extraction runs — PDF text layer first, OCR fallback for scans (progress + truncation at `OCR_MAX_PAGES`).
+4. Heuristic extraction/classification runs, then the LLM (when configured) returns validated JSON for summary, fields, field confidence, docType and line items, merged with regex results. A template hint is included when the docType has template fields.
+5. Validation and duplicate checks run; `issues`, `reviewStatus`, `fieldsMeta`, line items, page counts and duplicate link are saved in one transaction, with a `processed` activity entry and an optional webhook.
+6. The document flips to `ready` (or `failed` with an error message). Reprocess re-runs steps 2–6 at any time.
 
-This queue assumes a **single app instance** — see `DEPLOYMENT.md`.
+On Vercel, `after()` keeps processing inside the same invocation, so uploads are bounded by the route's `maxDuration` — see `DEPLOYMENT.md`.
 
 ## Project structure
 
@@ -103,8 +110,9 @@ data/              local uploads, tessdata cache, SQLite file (gitignored)
 ## Notes & limitations
 
 - **Docker:** `Dockerfile` and `docker-compose.yml` are provided, but Docker is not installed in the dev environment where this was built, so the image has not been built locally. Instructions are in `DEPLOYMENT.md`.
-- **OCR:** first OCR run downloads Tesseract language data into `data/tessdata`; keep that directory on a persistent volume. OCR covers the first 5 pages of a scanned PDF.
+- **OCR:** first OCR run downloads Tesseract language data into `data/tessdata`; keep that directory on a persistent volume. OCR covers the first `OCR_MAX_PAGES` pages of a scanned PDF (default 5); more pages set the truncated flag and can be reprocessed after raising the limit.
 - **AI:** mock mode is deterministic and good enough to demo, but real summarization/answering quality comes from a configured LLM.
-- **Search:** substring matching with simple scoring — no stemming or fuzzy matching.
-- **Security:** MVP-grade sessions (DB-backed, httpOnly cookies), bcrypt passwords, magic-byte upload validation, per-document authorization. There is no rate limiting, password reset, email verification or CSRF token — add those before exposing to the public internet.
+- **Deferred roadmap items:** streaming Q&A responses, pgvector/tsvector indexes, folders, invites/sharing/assignee, API keys, email-to-upload, column-mapping presets, click-field→page highlight, OCR preprocessing with sharp and extra OCR languages (Arabic, Amharic). Field metadata, line items and issues are stored as JSON columns on `Document` rather than separate tables; `Comment`, `Tag` and `DocTemplate` are real tables.
+- **Search:** substring matching with simple scoring — no stemming or fuzzy matching. Saved searches are stored in the browser only.
+- **Security:** MVP-grade sessions (DB-backed, httpOnly cookies), bcrypt passwords, magic-byte upload validation, per-document authorization, signed-out other sessions on password change. There is no email-based password reset, invite flow, rate limiting or CSRF token — add those before exposing to the public internet.
 - **Uploaded files** are served only through an authenticated proxy route (`/api/documents/[id]/file`); the storage bucket/directory is never public.

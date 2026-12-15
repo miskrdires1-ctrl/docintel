@@ -2,21 +2,49 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import {
   ArrowLeft,
+  Braces,
   Download,
   ExternalLink,
   FileSpreadsheet,
+  Info,
   Loader2,
   TriangleAlert,
 } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { canAccessDocument, getCurrentUser } from "@/lib/auth";
 import { logViewOnce } from "@/lib/audit";
-import { serializeDoc } from "@/lib/types";
+import { parseCitations, serializeDoc } from "@/lib/types";
 import { cn, formatBytes, formatDate } from "@/lib/utils";
-import { FileTypeIcon, StatusBadge, TypeBadge } from "@/components/badges";
+import {
+  FileTypeIcon,
+  ReviewBadge,
+  StatusBadge,
+  TypeBadge,
+  processingLabel,
+} from "@/components/badges";
 import { DetailTabs } from "@/components/detail-tabs";
 import { DeleteButton } from "@/components/delete-button";
 import { RefreshWhileProcessing } from "@/components/refresh-poller";
+import { ReprocessButton } from "@/components/reprocess-button";
+
+function progressMessage(doc: {
+  stage: string | null;
+  pagesProcessed: number | null;
+  pagesTotal: number | null;
+}) {
+  if (doc.stage === "uploading") return "Waiting for the file upload to finish…";
+  if (doc.stage === "ocr" && doc.pagesTotal) {
+    return `Running OCR on scanned pages — page ${Math.min(
+      doc.pagesProcessed ?? 0,
+      doc.pagesTotal
+    )} of ${doc.pagesTotal}. This page updates automatically.`;
+  }
+  if (doc.stage === "ocr") return "Running OCR on scanned pages. This page updates automatically.";
+  if (doc.stage === "analyzing") {
+    return "Text extracted. Running AI analysis, validation and duplicate checks…";
+  }
+  return "Extracting text and analyzing the document. This page updates automatically.";
+}
 
 export default async function DocumentDetailPage({
   params,
@@ -31,8 +59,14 @@ export default async function DocumentDetailPage({
     where: { id },
     include: {
       owner: { select: { name: true, email: true } },
+      tags: { select: { id: true, name: true } },
       questions: {
         orderBy: { createdAt: "asc" },
+        include: { user: { select: { name: true } } },
+      },
+      comments: {
+        orderBy: { createdAt: "asc" },
+        take: 200,
         include: { user: { select: { name: true } } },
       },
       activities: {
@@ -47,14 +81,32 @@ export default async function DocumentDetailPage({
   if (!doc || !canAccessDocument(user, doc)) notFound();
   await logViewOnce(user.id, doc.id);
 
+  let duplicate: { id: string; filename: string } | null = null;
+  if (doc.duplicateOfId) {
+    const original = await prisma.document.findUnique({
+      where: { id: doc.duplicateOfId },
+      select: { id: true, filename: true, ownerId: true },
+    });
+    if (original && canAccessDocument(user, original)) {
+      duplicate = { id: original.id, filename: original.filename };
+    }
+  }
+
   const detail = serializeDoc(doc);
   const questions = doc.questions.map((question) => ({
     id: question.id,
     question: question.question,
     answer: question.answer,
     provider: question.provider,
+    citations: parseCitations(question.citationsJson),
     createdAt: question.createdAt.toISOString(),
     userName: question.user?.name ?? null,
+  }));
+  const comments = doc.comments.map((comment) => ({
+    id: comment.id,
+    body: comment.body,
+    createdAt: comment.createdAt.toISOString(),
+    userName: comment.user.name,
   }));
   const activities = doc.activities.map((activity) => ({
     id: activity.id,
@@ -87,6 +139,7 @@ export default async function DocumentDetailPage({
             </h1>
             <div className="mt-1.5 flex flex-wrap items-center gap-2">
               <StatusBadge status={doc.status} />
+              {ready && <ReviewBadge status={doc.reviewStatus} />}
               <TypeBadge type={doc.docType} />
               <span className="text-[11.5px] text-ink-400">
                 {formatBytes(doc.size)}
@@ -115,6 +168,22 @@ export default async function DocumentDetailPage({
           >
             <Download size={15} /> Excel
           </a>
+          <a
+            href={`/api/documents/${doc.id}/export?format=json`}
+            className={cn("btn-secondary", !ready && "pointer-events-none opacity-50")}
+            aria-disabled={!ready}
+          >
+            <Braces size={15} /> JSON
+          </a>
+          {(doc.status === "failed" ||
+            doc.status === "processing" ||
+            doc.reviewStatus === "needs_review" ||
+            doc.truncated) && (
+            <ReprocessButton
+              documentId={doc.id}
+              variant={doc.status === "failed" ? "primary" : "secondary"}
+            />
+          )}
           <DeleteButton documentId={doc.id} />
         </div>
       </div>
@@ -122,7 +191,10 @@ export default async function DocumentDetailPage({
       {doc.status === "processing" && (
         <div className="mt-5 flex items-center gap-2.5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-[12.5px] text-amber-800">
           <Loader2 size={15} className="animate-spin" />
-          Extracting text and analyzing the document. This page updates automatically.
+          <span>{progressMessage(doc)}</span>
+          <span className="ml-auto hidden rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800 sm:inline">
+            {processingLabel(doc)}
+          </span>
         </div>
       )}
       {doc.status === "failed" && (
@@ -132,6 +204,15 @@ export default async function DocumentDetailPage({
             <p className="font-medium">Processing failed</p>
             <p className="mt-0.5 text-red-700">{doc.error ?? "The document could not be processed."}</p>
           </div>
+        </div>
+      )}
+      {ready && doc.truncated && (
+        <div className="mt-5 flex items-start gap-2.5 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-[12.5px] text-sky-900">
+          <Info size={15} className="mt-0.5 shrink-0" />
+          <p>
+            OCR was truncated at {doc.pages ?? "the page limit"} of {doc.pagesTotal ?? "several"} pages
+            (OCR_MAX_PAGES). Raise that limit and reprocess, or split the document for full coverage.
+          </p>
         </div>
       )}
 
@@ -181,7 +262,13 @@ export default async function DocumentDetailPage({
           )}
         </div>
 
-        <DetailTabs doc={detail} questions={questions} activities={activities} />
+        <DetailTabs
+          doc={detail}
+          questions={questions}
+          activities={activities}
+          comments={comments}
+          duplicate={duplicate}
+        />
       </div>
     </div>
   );

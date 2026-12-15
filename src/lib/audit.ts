@@ -3,7 +3,18 @@ import { prisma } from "./db";
 interface ActivityInput {
   documentId?: string;
   userId?: string;
-  type: "uploaded" | "processed" | "failed" | "viewed" | "asked" | "exported" | "deleted";
+  type:
+    | "uploaded"
+    | "processed"
+    | "failed"
+    | "viewed"
+    | "asked"
+    | "exported"
+    | "deleted"
+    | "edited"
+    | "reviewed"
+    | "reprocessed"
+    | "commented";
   meta?: unknown;
 }
 

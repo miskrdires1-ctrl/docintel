@@ -4,8 +4,7 @@ import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { PrismaClient } from "@prisma/client";
-import { analyzeDocument } from "../src/lib/ai";
-import { mockAnswer } from "../src/lib/extract";
+import { analyzeDocument, answerQuestion } from "../src/lib/ai";
 import { cleanText } from "../src/lib/ocr";
 import { putObject } from "../src/lib/storage";
 
@@ -177,7 +176,9 @@ async function main() {
   console.log("Resetting demo data…");
   await prisma.activity.deleteMany();
   await prisma.question.deleteMany();
+  await prisma.comment.deleteMany();
   await prisma.document.deleteMany();
+  await prisma.tag.deleteMany();
   await prisma.session.deleteMany();
   await prisma.user.deleteMany();
   await fs.rm(path.join(process.cwd(), "data", "uploads"), {
@@ -226,7 +227,13 @@ async function main() {
         summary: analysis.summary,
         docType: analysis.docType,
         fieldsJson: JSON.stringify(analysis.fields),
+        fieldsMetaJson: JSON.stringify(analysis.fieldMeta),
+        lineItemsJson: JSON.stringify(analysis.lineItems),
+        issuesJson: JSON.stringify(analysis.issues),
+        reviewStatus: analysis.reviewStatus,
         pages: 1,
+        pagesTotal: 1,
+        pagesProcessed: 1,
         createdAt,
       },
     });
@@ -260,15 +267,16 @@ async function main() {
 
     let insertedQuestions = 0;
     for (const [index, question] of (demo.questions ?? []).entries()) {
-      const answer = mockAnswer(question, text, analysis.fields);
+      const result = await answerQuestion(question, text, analysis.fields, 1);
       const askedAt = new Date(createdAt.getTime() + (index + 1) * 60 * 60 * 1000);
       await prisma.question.create({
         data: {
           documentId: id,
           userId: owner.id,
           question,
-          answer,
-          provider: "mock",
+          answer: result.answer,
+          provider: result.provider,
+          citationsJson: JSON.stringify(result.citations),
           createdAt: askedAt,
         },
       });

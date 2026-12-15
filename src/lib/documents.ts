@@ -8,7 +8,7 @@ export async function failStaleProcessing() {
   const cutoff = new Date(Date.now() - STALE_PROCESSING_MS);
   await prisma.document.updateMany({
     where: { status: "processing", updatedAt: { lt: cutoff } },
-    data: { status: "failed", error: "Processing timed out. Try uploading again." },
+    data: { status: "failed", error: "Processing timed out. Try uploading again.", stage: null },
   });
 }
 
@@ -17,6 +17,8 @@ export interface ListDocumentsOptions {
   status?: string | null;
   type?: string | null;
   q?: string | null;
+  review?: string | null;
+  tag?: string | null;
 }
 
 export async function listDocuments(
@@ -28,6 +30,8 @@ export async function listDocuments(
 
   if (options.status) where.status = options.status;
   if (options.type) where.docType = options.type;
+  if (options.review) where.reviewStatus = options.review;
+  if (options.tag) where.tags = { some: { name: options.tag } };
   const q = options.q?.trim();
   if (q) {
     where.OR = [
@@ -53,10 +57,21 @@ export async function listDocuments(
       summary: true,
       docType: true,
       fieldsJson: true,
+      fieldsMetaJson: true,
+      lineItemsJson: true,
+      issuesJson: true,
+      reviewStatus: true,
+      fileHash: true,
+      duplicateOfId: true,
+      stage: true,
       pages: true,
+      pagesTotal: true,
+      pagesProcessed: true,
+      truncated: true,
       createdAt: true,
       updatedAt: true,
       owner: { select: { name: true } },
+      tags: { select: { id: true, name: true } },
       _count: { select: { questions: true } },
     },
   });

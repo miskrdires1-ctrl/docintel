@@ -60,6 +60,48 @@ export function StatusBadge({ status }: { status: string }) {
   );
 }
 
+export function ReviewBadge({ status }: { status: string | null | undefined }) {
+  if (status === "needs_review") {
+    return (
+      <span className="chip bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-600/15">
+        <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+        Needs review
+      </span>
+    );
+  }
+  if (status === "rejected") {
+    return (
+      <span className="chip bg-red-50 text-red-700 ring-1 ring-inset ring-red-600/15">
+        <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
+        Rejected
+      </span>
+    );
+  }
+  if (status === "approved") {
+    return (
+      <span className="chip bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/15">
+        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+        Approved
+      </span>
+    );
+  }
+  return null;
+}
+
+export function processingLabel(doc: {
+  stage: string | null;
+  pagesProcessed: number | null;
+  pagesTotal: number | null;
+}) {
+  if (doc.stage === "ocr" && doc.pagesTotal) {
+    return `OCR ${Math.min(doc.pagesProcessed ?? 0, doc.pagesTotal)}/${doc.pagesTotal}`;
+  }
+  if (doc.stage === "analyzing") return "Analyzing";
+  if (doc.stage === "extracting") return "Extracting text";
+  if (doc.stage === "uploading") return "Uploading";
+  return "Queued";
+}
+
 export function FileTypeIcon({
   type,
   className = "h-9 w-9",

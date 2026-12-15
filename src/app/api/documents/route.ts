@@ -3,41 +3,18 @@ import crypto from "node:crypto";
 import { prisma } from "@/lib/db";
 import { requireApiUser, badRequest } from "@/lib/api";
 import { putObject } from "@/lib/storage";
-import { enqueueProcessing, processDocument } from "@/lib/process";
+import { scheduleProcessing } from "@/lib/process";
 import { logActivity } from "@/lib/audit";
 import { sanitizeFilename } from "@/lib/utils";
 import { serializeDoc, toListItem } from "@/lib/types";
 import { listDocuments } from "@/lib/documents";
-
-const MAX_FILE_SIZE = 20 * 1024 * 1024;
-const MAX_FILES = 10;
-
-function detectContentType(buffer: Buffer): string | null {
-  if (buffer.length >= 5 && buffer.subarray(0, 5).toString("ascii") === "%PDF-") {
-    return "application/pdf";
-  }
-  if (buffer.length >= 8 && buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47) {
-    return "image/png";
-  }
-  if (buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
-    return "image/jpeg";
-  }
-  if (
-    buffer.length >= 12 &&
-    buffer.subarray(0, 4).toString("ascii") === "RIFF" &&
-    buffer.subarray(8, 12).toString("ascii") === "WEBP"
-  ) {
-    return "image/webp";
-  }
-  if (
-    buffer.length >= 4 &&
-    ((buffer[0] === 0x49 && buffer[1] === 0x49 && buffer[2] === 0x2a) ||
-      (buffer[0] === 0x4d && buffer[1] === 0x4d && buffer[3] === 0x2a))
-  ) {
-    return "image/tiff";
-  }
-  return null;
-}
+import {
+  MAX_FILES,
+  MAX_UPLOAD_BYTES,
+  detectContentType,
+  findHashDuplicate,
+  sha256,
+} from "@/lib/upload";
 
 export async function GET(request: Request) {
   const auth = await requireApiUser();
@@ -73,10 +50,11 @@ export async function POST(request: Request) {
 
   const created = [];
   const errors: string[] = [];
+  const maxMb = Math.round(MAX_UPLOAD_BYTES / (1024 * 1024));
 
   for (const file of entries) {
-    if (file.size > MAX_FILE_SIZE) {
-      errors.push(`${file.name}: file exceeds the 20 MB limit.`);
+    if (file.size > MAX_UPLOAD_BYTES) {
+      errors.push(`${file.name}: file exceeds the ${maxMb} MB limit.`);
       continue;
     }
 
@@ -90,8 +68,10 @@ export async function POST(request: Request) {
     const id = crypto.randomUUID();
     const filename = sanitizeFilename(file.name);
     const storageKey = `${id}/${filename}`;
+    const fileHash = sha256(buffer);
 
     try {
+      const duplicateOfId = await findHashDuplicate(user, fileHash, id);
       await putObject(storageKey, buffer, contentType);
       const doc = await prisma.document.create({
         data: {
@@ -102,6 +82,8 @@ export async function POST(request: Request) {
           size: buffer.length,
           storageKey,
           status: "processing",
+          fileHash,
+          duplicateOfId,
         },
         include: { owner: { select: { name: true } }, _count: { select: { questions: true } } },
       });
@@ -111,18 +93,8 @@ export async function POST(request: Request) {
         type: "uploaded",
         meta: { filename, size: buffer.length },
       });
-      if (process.env.VERCEL) {
-        // Serverless functions freeze after the response, so process inline.
-        await processDocument(id);
-        const fresh = await prisma.document.findUnique({
-          where: { id },
-          include: { owner: { select: { name: true } }, _count: { select: { questions: true } } },
-        });
-        created.push(toListItem(serializeDoc(fresh ?? doc)));
-      } else {
-        enqueueProcessing(id);
-        created.push(toListItem(serializeDoc(doc)));
-      }
+      scheduleProcessing(id);
+      created.push(toListItem(serializeDoc(doc)));
     } catch {
       errors.push(`${file.name}: upload failed.`);
     }

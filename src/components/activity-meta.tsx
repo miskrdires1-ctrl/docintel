@@ -2,7 +2,12 @@ import {
   CircleCheck,
   Download,
   Eye,
+  History,
+  MessageSquarePlus,
   MessageSquareText,
+  Pencil,
+  RefreshCw,
+  ShieldCheck,
   Trash2,
   TriangleAlert,
   UploadCloud,
@@ -27,6 +32,10 @@ export const ACTIVITY_META: Record<
   },
   exported: { label: "Exported data", tint: "bg-sky-50 text-sky-600", Icon: Download },
   deleted: { label: "Deleted", tint: "bg-slate-100 text-slate-500", Icon: Trash2 },
+  edited: { label: "Fields corrected", tint: "bg-amber-50 text-amber-600", Icon: Pencil },
+  reviewed: { label: "Review decision", tint: "bg-teal-50 text-teal-600", Icon: ShieldCheck },
+  reprocessed: { label: "Reprocessing requested", tint: "bg-sky-50 text-sky-600", Icon: RefreshCw },
+  commented: { label: "Commented", tint: "bg-violet-50 text-violet-600", Icon: MessageSquarePlus },
 };
 
 export function describeActivity(type: string, metaRaw: string | null): string | null {
@@ -41,12 +50,27 @@ export function describeActivity(type: string, metaRaw: string | null): string |
         if (meta.pages) {
           parts.push(`${Number(meta.pages)} page${Number(meta.pages) === 1 ? "" : "s"}`);
         }
+        if (meta.issues && Number(meta.issues) > 0) {
+          parts.push(`${Number(meta.issues)} issue${Number(meta.issues) === 1 ? "" : "s"} flagged`);
+        }
         return parts.join(" · ");
       }
       case "asked":
         return typeof meta.question === "string" ? `“${meta.question}”` : null;
       case "exported":
-        return typeof meta.format === "string" ? meta.format.toUpperCase() : null;
+        return typeof meta.format === "string"
+          ? `${meta.format.toUpperCase()}${meta.bulk ? " · bulk export" : ""}`
+          : null;
+      case "edited":
+        return Array.isArray(meta.fields) ? `Changed: ${meta.fields.join(", ")}` : null;
+      case "reviewed":
+        return typeof meta.to === "string"
+          ? `Marked ${String(meta.to).replace("_", " ")}`
+          : null;
+      case "commented":
+        return typeof meta.preview === "string" ? `“${meta.preview}”` : null;
+      case "reprocessed":
+        return "Processing restarted";
       case "failed":
       case "uploaded":
       case "deleted":
@@ -62,3 +86,9 @@ export function describeActivity(type: string, metaRaw: string | null): string |
     return null;
   }
 }
+
+export const ACTIVITY_FALLBACK = {
+  label: "Activity",
+  tint: "bg-slate-100 text-slate-500",
+  Icon: History,
+};

@@ -28,7 +28,12 @@ export async function POST(
   const parsed = askSchema.safeParse(body);
   if (!parsed.success) return badRequest(parsed.error.issues[0]?.message ?? "Invalid question.");
 
-  const result = await answerQuestion(parsed.data.question, doc.text, parseFields(doc.fieldsJson));
+  const result = await answerQuestion(
+    parsed.data.question,
+    doc.text,
+    parseFields(doc.fieldsJson),
+    doc.pages
+  );
 
   const saved = await prisma.question.create({
     data: {
@@ -37,6 +42,7 @@ export async function POST(
       question: parsed.data.question,
       answer: result.answer,
       provider: result.provider,
+      citationsJson: JSON.stringify(result.citations),
     },
   });
 
@@ -53,6 +59,7 @@ export async function POST(
       question: saved.question,
       answer: saved.answer,
       provider: saved.provider,
+      citations: result.citations,
       createdAt: saved.createdAt.toISOString(),
       userName: auth.user.name,
     },

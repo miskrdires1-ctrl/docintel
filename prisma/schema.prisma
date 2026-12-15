@@ -18,6 +18,7 @@ model User {
   documents    Document[]
   questions    Question[]
   activities   Activity[]
+  comments     Comment[]
 }
 
 model Session {
@@ -32,40 +33,54 @@ model Session {
 }
 
 model Document {
-  id         String     @id @default(cuid())
-  ownerId    String
-  filename   String
-  mimeType   String
-  size       Int
-  storageKey String
-  status     String     @default("processing") // processing | ready | failed
-  error      String?
-  text       String     @default("")
-  summary    String?
-  docType    String? // invoice | contract | receipt | statement | report | other
-  fieldsJson String     @default("{}")
-  pages      Int?
-  createdAt  DateTime   @default(now())
-  updatedAt  DateTime   @updatedAt
-  owner      User       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  questions  Question[]
-  activities Activity[]
+  id             String     @id @default(cuid())
+  ownerId        String
+  filename       String
+  mimeType       String
+  size           Int
+  storageKey     String
+  status         String     @default("processing") // processing | ready | failed
+  error          String?
+  text           String     @default("")
+  summary        String?
+  docType        String? // invoice | contract | receipt | statement | report | other
+  fieldsJson     String     @default("{}")
+  fieldsMetaJson String     @default("{}") // { key: { confidence, source, verified } }
+  lineItemsJson  String     @default("[]") // [{ description, quantity, unitPrice, amount }]
+  issuesJson     String     @default("[]") // [{ code, message, severity }]
+  reviewStatus   String     @default("approved") // approved | needs_review | rejected
+  fileHash       String?
+  duplicateOfId  String?
+  stage          String? // extracting | ocr | analyzing
+  pages          Int?
+  pagesTotal     Int?
+  pagesProcessed Int?
+  truncated      Boolean    @default(false)
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+  owner          User       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  questions      Question[]
+  activities     Activity[]
+  comments       Comment[]
+  tags           Tag[]
 
   @@index([ownerId])
   @@index([status])
   @@index([createdAt])
+  @@index([fileHash])
 }
 
 model Question {
-  id         String   @id @default(cuid())
-  documentId String
-  userId     String
-  question   String
-  answer     String
-  provider   String   @default("mock")
-  createdAt  DateTime @default(now())
-  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id            String   @id @default(cuid())
+  documentId    String
+  userId        String
+  question      String
+  answer        String
+  provider      String   @default("mock")
+  citationsJson String   @default("[]") // [{ page, snippet }]
+  createdAt     DateTime @default(now())
+  document      Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([documentId])
 }
@@ -74,7 +89,7 @@ model Activity {
   id         String    @id @default(cuid())
   documentId String?
   userId     String?
-  type       String // uploaded | processed | failed | viewed | asked | exported | deleted
+  type       String // uploaded | processed | failed | viewed | asked | exported | deleted | edited | reviewed | reprocessed | commented
   meta       String?
   createdAt  DateTime  @default(now())
   document   Document? @relation(fields: [documentId], references: [id], onDelete: Cascade)
@@ -83,4 +98,30 @@ model Activity {
   @@index([documentId])
   @@index([userId])
   @@index([createdAt])
+}
+
+model Comment {
+  id         String   @id @default(cuid())
+  documentId String
+  userId     String
+  body       String
+  createdAt  DateTime @default(now())
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([documentId])
+}
+
+model Tag {
+  id        String     @id @default(cuid())
+  name      String     @unique
+  createdAt DateTime   @default(now())
+  documents Document[]
+}
+
+model DocTemplate {
+  id         String   @id @default(cuid())
+  docType    String   @unique
+  fieldsJson String   @default("[]") // [{ name, label, required }]
+  updatedAt  DateTime @updatedAt
 }

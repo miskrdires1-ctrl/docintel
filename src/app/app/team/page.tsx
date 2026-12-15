@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { PageHeader } from "@/components/page-header";
 import { RoleSelect } from "@/components/role-select";
+import { TemplatesEditor } from "@/components/templates-editor";
 import { formatDate } from "@/lib/utils";
 
 export const metadata = { title: "Team & access" };
@@ -128,6 +129,10 @@ export default async function TeamPage() {
         Teammates create their own account from the sign-up page, then appear here. You cannot
         demote your own account, and at least one administrator must remain.
       </p>
+
+      <div className="mt-6">
+        <TemplatesEditor />
+      </div>
     </div>
   );
 }

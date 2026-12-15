@@ -8,7 +8,7 @@ export function RefreshWhileProcessing({ status }: { status: string }) {
 
   useEffect(() => {
     if (status !== "processing") return;
-    const timer = setInterval(() => router.refresh(), 4000);
+    const timer = setInterval(() => router.refresh(), 2500);
     return () => clearInterval(timer);
   }, [status, router]);
 

@@ -5,6 +5,8 @@ export const FIELD_LABELS: Record<string, string> = {
   invoiceNumber: "Invoice number",
   date: "Document date",
   dueDate: "Due date",
+  subtotal: "Subtotal",
+  tax: "Tax",
   total: "Total",
   currency: "Currency",
   paymentTerms: "Payment terms",
