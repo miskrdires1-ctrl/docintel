@@ -78,7 +78,7 @@ See `.env.example`. Everything except `DATABASE_URL` and `APP_URL` is optional.
 | --- | --- |
 | `DATABASE_URL` | `file:../data/app.db` locally; a `postgresql://` URL in production |
 | `APP_URL` | Public origin. Cookies are marked `secure` only for `https://` URLs |
-| `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL` | OpenAI-compatible LLM. Without `AI_API_KEY` the deterministic mock is used |
+| `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL` | Any OpenAI-compatible chat completions endpoint (OpenAI, or Google Gemini via `https://generativelanguage.googleapis.com/v1beta/openai`). Without `AI_API_KEY` the deterministic mock is used |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | Cloudflare R2 storage. Without these, files go to `data/uploads` and uploads use the multipart route |
 | `OCR_MAX_PAGES` | Page cap for OCR of scanned PDFs (default `5`); extra pages set the truncated flag |
 | `WEBHOOK_URL`, `WEBHOOK_SECRET` | Optional webhook receiver for `document.processed` / `document.failed`; the secret enables HMAC-SHA256 signing |

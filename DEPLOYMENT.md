@@ -99,7 +99,15 @@ After pulling these changes onto an existing deployment, re-run `prisma db push`
 
 ## 4. AI provider (optional)
 
-Any OpenAI-compatible endpoint works:
+Any OpenAI-compatible chat completions endpoint works. The live deployment uses Google Gemini through its OpenAI-compatible API:
+
+```bash
+AI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai
+AI_API_KEY=<Google AI Studio API key>
+AI_MODEL=gemini-3.5-flash-lite
+```
+
+Or OpenAI:
 
 ```bash
 AI_BASE_URL=https://api.openai.com/v1
@@ -107,7 +115,7 @@ AI_API_KEY=sk-...
 AI_MODEL=gpt-4o-mini
 ```
 
-Without `AI_API_KEY` the deterministic mock provider is used — the app remains fully functional offline. Check `GET /api/health` → `"ai":"llm"` to confirm.
+Model names depend on the key's account — `GET <AI_BASE_URL>/models` lists what is available (older Gemini models such as `gemini-2.5-flash` may be retired for newer keys). Without `AI_API_KEY` the deterministic mock provider is used — the app remains fully functional offline. Check `GET /api/health` → `"ai":"llm"` to confirm, and note that summaries, extraction and Q&A all fall back to the offline analyzer if the provider errors.
 
 ## 5. Checklist before going live
 
