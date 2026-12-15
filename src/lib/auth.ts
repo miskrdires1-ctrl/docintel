@@ -82,11 +82,19 @@ export function isAdmin(user: Pick<User, "role">) {
   return user.role === "admin";
 }
 
+export function isDemo(user: Pick<User, "role">) {
+  return user.role === "demo";
+}
+
+export function seesAllDocuments(user: Pick<User, "role">) {
+  return user.role === "admin" || user.role === "demo";
+}
+
 export function canAccessDocument(
   user: Pick<User, "id" | "role">,
   doc: { ownerId: string }
 ) {
-  return user.role === "admin" || doc.ownerId === user.id;
+  return seesAllDocuments(user) || doc.ownerId === user.id;
 }
 
 export async function cleanupExpiredSessions() {

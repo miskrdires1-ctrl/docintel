@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { badRequest, requireApiUser } from "@/lib/api";
+import { badRequest, requireApiWriter } from "@/lib/api";
 import { hashPassword, verifyPassword } from "@/lib/auth";
 
 const schema = z.object({
@@ -13,7 +13,7 @@ const schema = z.object({
 });
 
 export async function POST(request: Request) {
-  const auth = await requireApiUser();
+  const auth = await requireApiWriter();
   if (!auth.user) return auth.response;
 
   const parsed = schema.safeParse(await request.json().catch(() => null));

@@ -87,12 +87,19 @@ export function Sidebar({ user }: { user: ShellUser }) {
       <div className="px-3 pb-2">
         <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3">
           <p className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-ink-400">
-            <ShieldCheck size={12} /> {user.role === "admin" ? "Admin workspace" : "Member access"}
+            <ShieldCheck size={12} />{" "}
+            {user.role === "admin"
+              ? "Admin workspace"
+              : user.role === "demo"
+                ? "Read-only demo"
+                : "Member access"}
           </p>
           <p className="mt-1 text-[11px] leading-relaxed text-ink-500">
             {user.role === "admin"
               ? "You can see every document and manage roles."
-              : "You can access documents you upload."}
+              : user.role === "demo"
+                ? "Explore seeded documents. Uploads and edits are disabled."
+                : "You can access documents you upload."}
           </p>
         </div>
       </div>

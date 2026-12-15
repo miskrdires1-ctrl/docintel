@@ -1,6 +1,7 @@
 import type { Prisma, User } from "@prisma/client";
 import { prisma } from "./db";
 import { serializeDoc, toListItem, type DocListItem } from "./types";
+import { seesAllDocuments } from "./auth";
 
 const STALE_PROCESSING_MS = 5 * 60 * 1000;
 
@@ -26,7 +27,7 @@ export async function listDocuments(
   options: ListDocumentsOptions = {}
 ): Promise<DocListItem[]> {
   await failStaleProcessing();
-  const where: Prisma.DocumentWhereInput = user.role === "admin" ? {} : { ownerId: user.id };
+  const where: Prisma.DocumentWhereInput = seesAllDocuments(user) ? {} : { ownerId: user.id };
 
   if (options.status) where.status = options.status;
   if (options.type) where.docType = options.type;

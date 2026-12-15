@@ -16,7 +16,7 @@ import {
   UploadCloud,
 } from "lucide-react";
 import { prisma } from "@/lib/db";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, seesAllDocuments } from "@/lib/auth";
 import { PageHeader } from "@/components/page-header";
 import { FileTypeIcon, ReviewBadge, StatusBadge, TypeBadge } from "@/components/badges";
 import { ACTIVITY_META, describeActivity } from "@/components/activity-meta";
@@ -43,8 +43,8 @@ export default async function DashboardPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const docScope = user.role === "admin" ? {} : { ownerId: user.id };
-  const activityScope = user.role === "admin" ? {} : { userId: user.id };
+  const docScope = seesAllDocuments(user) ? {} : { ownerId: user.id };
+  const activityScope = seesAllDocuments(user) ? {} : { userId: user.id };
 
   const [
     total,
@@ -69,7 +69,7 @@ export default async function DashboardPage() {
     prisma.document.count({
       where: { ...docScope, status: "ready", duplicateOfId: { not: null } },
     }),
-    prisma.question.count({ where: user.role === "admin" ? {} : { userId: user.id } }),
+    prisma.question.count({ where: seesAllDocuments(user) ? {} : { userId: user.id } }),
     prisma.document.aggregate({ where: docScope, _sum: { size: true } }),
     prisma.document.findMany({
       where: docScope,

@@ -3,9 +3,57 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Loader2 } from "lucide-react";
+import { Loader2, PlayCircle } from "lucide-react";
 
-export function AuthForm({ mode }: { mode: "login" | "signup" }) {
+export function DemoButton({ className, label = "Try the demo workspace" }: { className?: string; label?: string }) {
+  const router = useRouter();
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function startDemo() {
+    if (loading) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/auth/demo", { method: "POST" });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        setError(data.error ?? "The demo is not available right now.");
+        setLoading(false);
+        return;
+      }
+      router.push("/app");
+      router.refresh();
+    } catch {
+      setError("Could not reach the server. Try again in a moment.");
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className={className}>
+      <button type="button" onClick={() => void startDemo()} disabled={loading} className="btn-secondary w-full">
+        {loading ? <Loader2 size={15} className="animate-spin" /> : <PlayCircle size={15} />}
+        {label}
+      </button>
+      {error && (
+        <p className="mt-2 rounded-lg border border-red-100 bg-red-50 px-3 py-2 text-[12px] text-red-700">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function AuthForm({
+  mode,
+  signupEnabled = true,
+  demoEnabled = true,
+}: {
+  mode: "login" | "signup";
+  signupEnabled?: boolean;
+  demoEnabled?: boolean;
+}) {
   const router = useRouter();
   const isLogin = mode === "login";
   const [name, setName] = useState("");
@@ -36,12 +84,6 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
       setError("Could not reach the server. Check your connection and try again.");
       setLoading(false);
     }
-  }
-
-  function fillDemo(demoEmail: string, demoPassword: string) {
-    setEmail(demoEmail);
-    setPassword(demoPassword);
-    setError(null);
   }
 
   return (
@@ -105,43 +147,34 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
 
       <button type="submit" className="btn-primary w-full py-2.5" disabled={loading}>
         {loading && <Loader2 size={15} className="animate-spin" />}
-        {isLogin ? "Sign in" : "Create workspace"}
+        {isLogin ? "Sign in" : "Create account"}
       </button>
 
-      {isLogin && (
+      {isLogin && demoEnabled && (
         <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
           <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-ink-400">
-            Demo accounts (from seed data)
+            Just looking around?
           </p>
-          <div className="mt-2 grid gap-1.5">
-            <button
-              type="button"
-              onClick={() => fillDemo("admin@docintel.local", "Admin12345!")}
-              className="flex items-center justify-between rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-left text-[12px] text-ink-600 transition-colors hover:border-brand-300 hover:text-ink-900"
-            >
-              <span>Administrator · admin@docintel.local</span>
-              <span className="text-[10.5px] text-brand-600">Use</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => fillDemo("alex@docintel.local", "Member12345!")}
-              className="flex items-center justify-between rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-left text-[12px] text-ink-600 transition-colors hover:border-brand-300 hover:text-ink-900"
-            >
-              <span>Member · alex@docintel.local</span>
-              <span className="text-[10.5px] text-brand-600">Use</span>
-            </button>
-          </div>
+          <p className="mt-1 text-[12px] leading-relaxed text-ink-500">
+            Open the read-only demo workspace with seeded documents. Search, ask questions and
+            export freely — uploads and edits are disabled.
+          </p>
+          <DemoButton className="mt-2.5" label="Try the demo workspace" />
         </div>
       )}
 
       <p className="text-center text-[12.5px] text-ink-500">
         {isLogin ? (
-          <>
-            New here?{" "}
-            <Link href="/signup" className="font-medium text-brand-600 hover:text-brand-700">
-              Create a workspace
-            </Link>
-          </>
+          signupEnabled ? (
+            <>
+              New here?{" "}
+              <Link href="/signup" className="font-medium text-brand-600 hover:text-brand-700">
+                Create an account
+              </Link>
+            </>
+          ) : (
+            "New accounts are invite-only. Ask an administrator for access."
+          )
         ) : (
           <>
             Already have an account?{" "}

@@ -8,6 +8,7 @@ export async function GET() {
   if (!auth.user) return auth.response;
 
   const users = await prisma.user.findMany({
+    where: { role: { not: "demo" } },
     orderBy: { createdAt: "asc" },
     select: {
       id: true,

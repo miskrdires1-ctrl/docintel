@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { badRequest, notFound, requireApiUser } from "@/lib/api";
+import { badRequest, demoReadOnly, notFound, requireApiUser } from "@/lib/api";
 import { canAccessDocument } from "@/lib/auth";
 import { logActivity } from "@/lib/audit";
 
@@ -51,6 +51,7 @@ export async function POST(
   const { id } = await params;
   const access = await loadAccessibleDocument(id);
   if (!access.user) return access.response;
+  if (access.user.role === "demo") return demoReadOnly();
 
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return badRequest(parsed.error.issues[0]?.message ?? "Invalid comment.");

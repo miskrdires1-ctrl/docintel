@@ -1,81 +1,109 @@
 import Link from "next/link";
 import {
   ArrowRight,
+  BadgeCheck,
   CheckCircle2,
   Download,
   FileSearch,
   History,
-  Lock,
   MessageSquareText,
+  PlayCircle,
   ScanText,
-  Search,
-  Sparkles,
+  ShieldAlert,
   Table2,
+  Tag,
   UploadCloud,
 } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { getCurrentUser } from "@/lib/auth";
+import { demoEnabled, signupMode } from "@/lib/signup-policy";
 
 const features = [
   {
     icon: UploadCloud,
-    title: "PDF & image uploads",
-    description: "Drag in invoices, contracts, receipts, statements or scanned pages. Up to 20 MB per file.",
+    title: "Bulk PDF & image uploads",
+    description:
+      "Drop in up to 20 files at once, 50 MB each. Originals go straight to Cloudflare R2 and process in the background with live progress and one-click reprocessing.",
   },
   {
     icon: ScanText,
-    title: "OCR & text extraction",
-    description: "Embedded text is read directly; scanned pages are rasterized and OCR'd automatically.",
-  },
-  {
-    icon: Sparkles,
-    title: "AI document summaries",
-    description: "Every document gets a short brief covering what it is and the facts that matter.",
+    title: "English OCR & text extraction",
+    description:
+      "Text-layer PDFs are read directly; scanned pages are rasterized and OCR'd with Tesseract (English). Arabic and Amharic are not supported yet.",
   },
   {
     icon: Table2,
-    title: "Structured fields",
-    description: "Names, dates, invoice numbers, totals and terms extracted into clean, exportable fields.",
+    title: "Fields & line items",
+    description:
+      "Invoice numbers, dates, totals, terms and party details come out as clean fields, and invoice line items land in a structured table you can export.",
   },
   {
-    icon: Search,
-    title: "Search across everything",
-    description: "Full-text search over every page you have uploaded, with highlighted snippets.",
+    icon: BadgeCheck,
+    title: "Review & approval workflow",
+    description:
+      "Every field shows its source and confidence score. Edit values inline, mark them verified, and move documents between needs review, approved and rejected.",
+  },
+  {
+    icon: ShieldAlert,
+    title: "Validation & duplicate flags",
+    description:
+      "Totals are checked against line items, bad dates or currency codes are flagged, and possible duplicates are detected by file hash or vendor + invoice number.",
   },
   {
     icon: MessageSquareText,
-    title: "Ask questions",
-    description: "Ask about totals, deadlines or parties and get answers grounded in the document itself.",
+    title: "Search, cited answers & insights",
+    description:
+      "Full-text search over every page, questions answered with page citations, and cross-document insights such as spend by vendor or month and overdue invoices.",
+  },
+  {
+    icon: Tag,
+    title: "Templates, tags & comments",
+    description:
+      "Define required fields per document type, organise work with tags, leave review notes in comments, and follow each document's activity history.",
   },
   {
     icon: Download,
-    title: "CSV & Excel export",
-    description: "Export extracted fields and text as CSV or a formatted multi-sheet workbook.",
-  },
-  {
-    icon: Lock,
-    title: "Accounts & permissions",
-    description: "Company accounts with roles, per-document access and a complete activity history.",
+    title: "Exports & webhooks",
+    description:
+      "Export CSV, JSON or a multi-sheet Excel workbook with a dedicated Line items sheet and confidence columns. Bulk-export selected files and notify your systems via signed webhooks.",
   },
 ];
 
 const steps = [
   {
     title: "Upload",
-    description: "Drop PDFs or scanned images into the workspace. Files are stored privately with your account.",
+    description:
+      "Drop PDFs or scanned images into the workspace — up to 20 files at once, 50 MB each. Originals are stored privately in Cloudflare R2.",
   },
   {
-    title: "Extract",
-    description: "OCR, summarization and field extraction run automatically. Follow progress in real time.",
+    title: "Extract & review",
+    description:
+      "OCR (English), field and line-item extraction, validation and duplicate checks run automatically. Review confidence scores and approve or flag documents.",
   },
   {
     title: "Search, ask, export",
-    description: "Find any clause or figure, ask questions, and hand structured data to the rest of your tools.",
+    description:
+      "Find any clause or figure, ask questions with page citations, review cross-document insights, then export as CSV, JSON or Excel.",
   },
+];
+
+const mockFields: { label: string; value: string; badge: string; low?: boolean }[] = [
+  { label: "Vendor", value: "Northwind Supply Co.", badge: "Regex 65%", low: true },
+  { label: "Invoice no.", value: "INV-2026-0142", badge: "Regex 88%" },
+  { label: "Date", value: "March 4, 2026", badge: "Regex 80%" },
+  { label: "Total", value: "$4,820.00", badge: "Regex 85%" },
+];
+
+const mockLineItems = [
+  { description: "Premium copy paper (case)", qty: "12", unit: "$120.00", amount: "$1,440.00" },
+  { description: "Archival storage boxes", qty: "20", unit: "$86.50", amount: "$1,730.00" },
+  { description: "Desktop scanner stand", qty: "4", unit: "$412.50", amount: "$1,650.00" },
 ];
 
 export default async function LandingPage() {
   const user = await getCurrentUser();
+  const demo = demoEnabled();
+  const openSignup = signupMode() !== "closed";
 
   return (
     <div className="min-h-screen bg-white">
@@ -89,6 +117,9 @@ export default async function LandingPage() {
             <a href="#how" className="rounded-lg px-3 py-2 hover:bg-slate-50 hover:text-ink-900">
               How it works
             </a>
+            <Link href="/contact" className="rounded-lg px-3 py-2 hover:bg-slate-50 hover:text-ink-900">
+              Contact
+            </Link>
           </nav>
           <div className="flex items-center gap-2">
             {user ? (
@@ -100,9 +131,17 @@ export default async function LandingPage() {
                 <Link href="/login" className="btn-ghost">
                   Sign in
                 </Link>
-                <Link href="/signup" className="btn-primary">
-                  Get started
-                </Link>
+                {demo ? (
+                  <form action="/api/auth/demo" method="post">
+                    <button type="submit" className="btn-primary">
+                      <PlayCircle size={15} /> Try the demo
+                    </button>
+                  </form>
+                ) : openSignup ? (
+                  <Link href="/signup" className="btn-primary">
+                    Create account
+                  </Link>
+                ) : null}
               </>
             )}
           </div>
@@ -114,26 +153,49 @@ export default async function LandingPage() {
         <div className="mx-auto grid w-full max-w-6xl items-center gap-14 px-6 pb-20 pt-16 lg:grid-cols-[1.05fr_1fr] lg:pt-24">
           <div>
             <span className="inline-flex items-center gap-2 rounded-full border border-brand-100 bg-brand-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-700">
-              <Sparkles size={12} /> AI Document Intelligence
+              <ScanText size={12} /> Document intelligence workspace
             </span>
             <h1 className="mt-5 text-[40px] font-semibold leading-[1.1] tracking-tight text-ink-900 sm:text-[52px]">
-              Turn any document into
-              <span className="text-brand-600"> structured knowledge.</span>
+              Turn documents into
+              <span className="text-brand-600"> review-ready data.</span>
             </h1>
             <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-ink-500">
-              DocIntel reads your PDFs, scans, invoices and contracts — extracting names, dates,
-              totals and terms automatically, then answering questions in plain language.
+              DocIntel reads your PDFs, scans, invoices and contracts — extracting fields, line
+              items and totals, flagging anything that looks wrong, and answering questions with
+              page citations.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
-              <Link href={user ? "/app" : "/signup"} className="btn-primary px-5 py-2.5 text-[15px]">
-                {user ? "Open workspace" : "Start free"} <ArrowRight size={16} />
-              </Link>
+              {user ? (
+                <Link href="/app" className="btn-primary px-5 py-2.5 text-[15px]">
+                  Open workspace <ArrowRight size={16} />
+                </Link>
+              ) : demo ? (
+                <form action="/api/auth/demo" method="post">
+                  <button type="submit" className="btn-primary px-5 py-2.5 text-[15px]">
+                    <PlayCircle size={16} /> Try the demo
+                  </button>
+                </form>
+              ) : openSignup ? (
+                <Link href="/signup" className="btn-primary px-5 py-2.5 text-[15px]">
+                  Create an account <ArrowRight size={16} />
+                </Link>
+              ) : null}
               <Link href="/login" className="btn-secondary px-5 py-2.5 text-[15px]">
                 Sign in
               </Link>
             </div>
-            <div className="mt-7 flex flex-wrap gap-x-5 gap-y-2 text-[12.5px] text-ink-500">
-              {["Works with scanned PDFs", "Private by default", "CSV & Excel export"].map((item) => (
+            <p className="mt-2.5 text-[12px] text-ink-400">
+              {demo
+                ? "No account needed — the demo opens a read-only workspace with seeded documents."
+                : "Sign in with your workspace account to get started."}
+            </p>
+            <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-[12.5px] text-ink-500">
+              {[
+                "Up to 20 files at once, 50 MB each",
+                "English OCR for scanned pages",
+                "Files stored in Cloudflare R2",
+                "CSV, JSON & Excel export",
+              ].map((item) => (
                 <span key={item} className="inline-flex items-center gap-1.5">
                   <CheckCircle2 size={14} className="text-emerald-500" /> {item}
                 </span>
@@ -152,75 +214,136 @@ export default async function LandingPage() {
                   docintel.local / documents / invoice-0142.pdf
                 </span>
               </div>
-              <div className="grid grid-cols-[1.1fr_1fr]">
-                <div className="border-r border-slate-100 bg-slate-50/60 p-4">
-                  <div className="mx-auto max-w-[230px] rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+              <div className="grid grid-cols-[0.72fr_1.28fr]">
+                <div className="border-r border-slate-100 bg-slate-50/60 p-3">
+                  <div className="mx-auto rounded-lg border border-slate-200 bg-white p-3 shadow-sm">
                     <div className="flex items-center justify-between">
-                      <span className="text-[9px] font-bold tracking-wide text-ink-800">
+                      <span className="text-[8px] font-bold tracking-wide text-ink-800">
                         NORTHWIND SUPPLY
                       </span>
-                      <span className="rounded bg-brand-50 px-1.5 py-0.5 text-[7.5px] font-bold tracking-widest text-brand-700">
+                      <span className="rounded bg-brand-50 px-1.5 py-0.5 text-[7px] font-bold tracking-widest text-brand-700">
                         INVOICE
                       </span>
                     </div>
+                    <div className="mt-2.5 space-y-1.5">
+                      {[
+                        ["Invoice no.", "INV-2026-0142"],
+                        ["Date", "Mar 4, 2026"],
+                        ["Due", "Apr 3, 2026"],
+                      ].map(([label, value]) => (
+                        <div key={label} className="flex justify-between text-[7.5px]">
+                          <span className="text-ink-400">{label}</span>
+                          <span className="font-medium text-ink-700">{value}</span>
+                        </div>
+                      ))}
+                    </div>
                     <div className="mt-3 space-y-1.5">
-                      <div className="h-1.5 w-24 rounded bg-slate-200" />
-                      <div className="h-1.5 w-16 rounded bg-slate-100" />
-                    </div>
-                    <div className="mt-4 space-y-2">
-                      {[["Invoice no.", "INV-2026-0142"], ["Date", "Mar 4, 2026"], ["Due", "Apr 3, 2026"]].map(
-                        ([label, value]) => (
-                          <div key={label} className="flex justify-between text-[7.5px]">
-                            <span className="text-ink-400">{label}</span>
-                            <span className="font-medium text-ink-700">{value}</span>
-                          </div>
-                        )
-                      )}
-                    </div>
-                    <div className="mt-4 space-y-1.5">
-                      {[88, 72, 80].map((width, index) => (
+                      {[80, 66, 74].map((width, index) => (
                         <div key={index} className="flex items-center justify-between gap-2">
                           <div className="h-1.5 rounded bg-slate-100" style={{ width: `${width}%` }} />
                           <div className="h-1.5 w-8 rounded bg-slate-200" />
                         </div>
                       ))}
                     </div>
-                    <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-2">
+                    <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2">
                       <span className="text-[8px] font-semibold text-ink-600">Total due</span>
                       <span className="text-[10px] font-bold text-ink-900">$4,820.00</span>
                     </div>
                   </div>
                 </div>
-                <div className="space-y-3 p-4">
-                  <p className="text-[9px] font-semibold uppercase tracking-[0.14em] text-ink-400">
-                    Extracted fields
-                  </p>
-                  <div className="space-y-2">
-                    {[
-                      ["Vendor", "Northwind Supply Co."],
-                      ["Invoice no.", "INV-2026-0142"],
-                      ["Date", "March 4, 2026"],
-                      ["Total", "$4,820.00"],
-                    ].map(([label, value]) => (
-                      <div key={label} className="rounded-md border border-slate-100 bg-white px-2 py-1.5">
-                        <p className="text-[7.5px] uppercase tracking-wide text-ink-400">{label}</p>
-                        <p className="truncate text-[10px] font-medium text-ink-800">{value}</p>
+                <div className="space-y-2.5 p-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[9px] font-semibold uppercase tracking-[0.14em] text-ink-400">
+                      Extracted fields
+                    </p>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-1.5 py-0.5 text-[8px] font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/15">
+                      <span className="h-1 w-1 rounded-full bg-amber-500" /> Needs review
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {mockFields.map((field) => (
+                      <div
+                        key={field.label}
+                        className={`rounded-md border px-2 py-1.5 ${
+                          field.low
+                            ? "border-amber-200 bg-amber-50/60"
+                            : "border-slate-100 bg-white"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <p className="text-[7px] uppercase tracking-wide text-ink-400">
+                            {field.label}
+                          </p>
+                          <span
+                            className={`rounded px-1 py-0.5 text-[6.5px] font-medium ${
+                              field.low
+                                ? "bg-amber-100 text-amber-800"
+                                : "bg-slate-100 text-ink-500"
+                            }`}
+                          >
+                            {field.badge}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 truncate text-[9px] font-medium text-ink-800">
+                          {field.value}
+                        </p>
                       </div>
                     ))}
                   </div>
-                  <div className="rounded-lg bg-brand-50/80 p-2.5">
-                    <p className="flex items-center gap-1 text-[8.5px] font-semibold text-brand-700">
-                      <Sparkles size={9} /> AI summary
+
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-[8.5px] font-semibold uppercase tracking-[0.12em] text-ink-400">
+                        Line items
+                      </p>
+                      <span className="text-[7.5px] font-medium text-emerald-700">
+                        Totals reconcile ✓
+                      </span>
+                    </div>
+                    <div className="mt-1 overflow-hidden rounded-md border border-slate-200">
+                      <table className="w-full text-left text-[8px]">
+                        <thead className="bg-slate-50 text-[6.5px] uppercase tracking-wide text-ink-400">
+                          <tr>
+                            <th className="px-1.5 py-1 font-medium">Description</th>
+                            <th className="px-1 py-1 text-right font-medium">Qty</th>
+                            <th className="px-1 py-1 text-right font-medium">Unit</th>
+                            <th className="px-1.5 py-1 text-right font-medium">Amount</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {mockLineItems.map((item) => (
+                            <tr key={item.description}>
+                              <td className="px-1.5 py-1 text-ink-700">{item.description}</td>
+                              <td className="px-1 py-1 text-right text-ink-500">{item.qty}</td>
+                              <td className="px-1 py-1 text-right text-ink-500">{item.unit}</td>
+                              <td className="px-1.5 py-1 text-right font-medium text-ink-900">
+                                {item.amount}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  <div className="rounded-lg bg-brand-50/80 p-2">
+                    <p className="flex items-center gap-1 text-[8px] font-semibold text-brand-700">
+                      Summary <span className="font-normal text-brand-600/70">· auto-generated</span>
                     </p>
-                    <p className="mt-1 text-[9px] leading-relaxed text-ink-600">
-                      Invoice from Northwind Supply Co. to Acme Studios, dated March 4, 2026.
-                      Total due $4,820.00, payable by April 3.
+                    <p className="mt-0.5 text-[8.5px] leading-relaxed text-ink-600">
+                      Invoice from Northwind Supply Co. to Acme Studios, dated March 4, 2026. Total
+                      due: $4,820.00, payable by April 3, 2026.
                     </p>
                   </div>
-                  <div className="rounded-lg border border-slate-100 bg-slate-50 p-2.5">
-                    <p className="text-[8.5px] font-medium text-ink-500">What is the payment deadline?</p>
-                    <p className="mt-1 text-[9px] leading-relaxed text-ink-700">
-                      Payment is due on April 3, 2026 (Net 30).
+                  <div className="rounded-lg border border-slate-100 bg-slate-50 p-2">
+                    <p className="text-[8px] font-medium text-ink-500">
+                      What is the payment deadline?
+                    </p>
+                    <p className="mt-0.5 text-[8.5px] leading-relaxed text-ink-700">
+                      Payment is due on April 3, 2026 (Net 30).{" "}
+                      <span className="inline-flex items-center rounded bg-brand-50 px-1 py-0.5 align-middle text-[6.5px] font-semibold text-brand-700">
+                        Page 1
+                      </span>
                     </p>
                   </div>
                 </div>
@@ -230,7 +353,7 @@ export default async function LandingPage() {
               <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
                 <CheckCircle2 size={12} />
               </span>
-              OCR complete · 12 fields extracted
+              OCR complete · 12 fields · 3 line items
             </div>
           </div>
         </div>
@@ -247,7 +370,7 @@ export default async function LandingPage() {
             </h2>
             <p className="mt-3 text-[15px] leading-relaxed text-ink-500">
               From the first upload to the final export, DocIntel keeps every figure, date and
-              clause a search away.
+              clause a search away — and tells you which values deserve a second look.
             </p>
           </div>
           <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -277,9 +400,17 @@ export default async function LandingPage() {
                 Three steps from file to answer
               </h2>
             </div>
-            <Link href="/signup" className="btn-secondary">
-              Try it with your own documents <ArrowRight size={15} />
-            </Link>
+            {demo ? (
+              <form action="/api/auth/demo" method="post">
+                <button type="submit" className="btn-secondary">
+                  Try the demo workspace <ArrowRight size={15} />
+                </button>
+              </form>
+            ) : openSignup ? (
+              <Link href="/signup" className="btn-secondary">
+                Create an account <ArrowRight size={15} />
+              </Link>
+            ) : null}
           </div>
           <div className="mt-10 grid gap-4 md:grid-cols-3">
             {steps.map((step, index) => (
@@ -300,10 +431,11 @@ export default async function LandingPage() {
               <History size={15} className="text-brand-600" /> Per-document activity history
             </span>
             <span className="inline-flex items-center gap-2">
-              <ScanText size={15} className="text-brand-600" /> Tesseract OCR
+              <ScanText size={15} className="text-brand-600" /> Tesseract OCR (English)
             </span>
             <span className="inline-flex items-center gap-2">
-              <Sparkles size={15} className="text-brand-600" /> Pluggable LLM provider
+              <BadgeCheck size={15} className="text-brand-600" /> Built-in offline analyzer ·
+              optional OpenAI-compatible LLM
             </span>
           </div>
         </div>
@@ -316,14 +448,26 @@ export default async function LandingPage() {
             <h2 className="text-[26px] font-semibold tracking-tight text-white">
               Your documents already contain the answers.
             </h2>
-            <p className="mt-2 text-[14px] text-slate-300">
-              Set up a workspace in a minute. The first account becomes the administrator.
+            <p className="mt-2 max-w-xl text-[14px] text-slate-300">
+              Explore the read-only demo workspace with seeded invoices and contracts, or sign in to
+              your own workspace.
             </p>
           </div>
-          <div className="flex gap-3">
-            <Link href={user ? "/app" : "/signup"} className="btn-primary px-5 py-2.5 text-[15px]">
-              {user ? "Open workspace" : "Create your workspace"} <ArrowRight size={16} />
-            </Link>
+          <div className="flex flex-wrap gap-3">
+            {demo ? (
+              <form action="/api/auth/demo" method="post">
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-2 rounded-lg bg-brand-600 px-5 py-2.5 text-[15px] font-medium text-white shadow-sm transition-colors hover:bg-brand-500"
+                >
+                  Try the demo <ArrowRight size={16} />
+                </button>
+              </form>
+            ) : openSignup ? (
+              <Link href="/signup" className="btn-primary px-5 py-2.5 text-[15px]">
+                Create an account <ArrowRight size={16} />
+              </Link>
+            ) : null}
             <Link
               href="/login"
               className="inline-flex items-center gap-2 rounded-lg border border-white/20 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-white/10"
@@ -335,13 +479,32 @@ export default async function LandingPage() {
       </section>
 
       <footer className="bg-ink-900 pb-10 pt-2">
-        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-4 border-t border-white/10 px-6 pt-8">
-          <div className="flex items-center gap-3">
-            <Logo dark />
-            <span className="text-[12px] text-slate-400">AI Document Intelligence</span>
+        <div className="mx-auto w-full max-w-6xl border-t border-white/10 px-6 pt-8">
+          <div className="flex flex-wrap items-start justify-between gap-8">
+            <div className="flex items-center gap-3">
+              <Logo dark />
+              <span className="text-[12px] text-slate-400">Document intelligence workspace</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[12.5px] text-slate-300">
+              <a href="#features" className="hover:text-white">
+                Features
+              </a>
+              <a href="#how" className="hover:text-white">
+                How it works
+              </a>
+              <Link href="/privacy" className="hover:text-white">
+                Privacy
+              </Link>
+              <Link href="/terms" className="hover:text-white">
+                Terms
+              </Link>
+              <Link href="/contact" className="hover:text-white">
+                Contact
+              </Link>
+            </div>
           </div>
-          <p className="text-[12px] text-slate-400">
-            Next.js · Tesseract OCR · PostgreSQL-ready · Cloudflare R2 storage
+          <p className="mt-6 text-[12px] text-slate-400">
+            Next.js · Tesseract OCR (English) · PostgreSQL · Cloudflare R2 storage
           </p>
         </div>
       </footer>

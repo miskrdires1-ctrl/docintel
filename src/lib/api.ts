@@ -15,6 +15,22 @@ export async function requireApiUser(): Promise<AuthOk | AuthFail> {
   return { user };
 }
 
+export function demoReadOnly() {
+  return NextResponse.json(
+    { error: "The demo workspace is read-only. Create an account to make changes." },
+    { status: 403 }
+  );
+}
+
+export async function requireApiWriter(): Promise<AuthOk | AuthFail> {
+  const result = await requireApiUser();
+  if (!result.user) return result;
+  if (result.user.role === "demo") {
+    return { response: demoReadOnly() };
+  }
+  return result;
+}
+
 export async function requireApiAdmin(): Promise<AuthOk | AuthFail> {
   const result = await requireApiUser();
   if (!result.user) return result;

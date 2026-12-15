@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
+import { seesAllDocuments } from "@/lib/auth";
 import { badRequest, notFound, requireApiUser } from "@/lib/api";
 import { buildJson, buildMultiCsv, buildXlsx } from "@/lib/export";
 import { logActivity } from "@/lib/audit";
@@ -21,7 +22,7 @@ export async function POST(request: Request) {
     where: {
       id: { in: parsed.data.ids },
       status: "ready",
-      ...(auth.user.role === "admin" ? {} : { ownerId: auth.user.id }),
+      ...(seesAllDocuments(auth.user) ? {} : { ownerId: auth.user.id }),
     },
     orderBy: { createdAt: "desc" },
     include: { owner: { select: { name: true } } },
@@ -33,13 +34,15 @@ export async function POST(request: Request) {
   const stamp = new Date().toISOString().slice(0, 10);
   const base = `docintel-export-${stamp}`;
 
-  for (const doc of docs) {
-    await logActivity({
-      documentId: doc.id,
-      userId: auth.user.id,
-      type: "exported",
-      meta: { format, bulk: docs.length > 1 },
-    });
+  if (auth.user.role !== "demo") {
+    for (const doc of docs) {
+      await logActivity({
+        documentId: doc.id,
+        userId: auth.user.id,
+        type: "exported",
+        meta: { format, bulk: docs.length > 1 },
+      });
+    }
   }
 
   if (format === "json") {

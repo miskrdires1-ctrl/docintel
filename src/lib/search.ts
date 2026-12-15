@@ -1,5 +1,6 @@
 import type { Prisma, User } from "@prisma/client";
 import { prisma } from "./db";
+import { seesAllDocuments } from "./auth";
 import { parseFields, type SearchResult } from "./types";
 import { parseMoney } from "./validation";
 
@@ -59,7 +60,7 @@ export async function searchDocuments(
   if (!tokens.length && !hasActiveFilters(filters)) return [];
 
   const where: Prisma.DocumentWhereInput = {
-    ...(user.role === "admin"
+    ...(seesAllDocuments(user)
       ? filters.ownerId
         ? { ownerId: filters.ownerId }
         : {}

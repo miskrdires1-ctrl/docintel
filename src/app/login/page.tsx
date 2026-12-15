@@ -4,6 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { AuthForm } from "@/components/auth-form";
 import { getCurrentUser } from "@/lib/auth";
+import { demoEnabled, signupMode } from "@/lib/signup-policy";
 
 export const metadata = { title: "Sign in" };
 
@@ -31,12 +32,15 @@ export default async function LoginPage() {
               Sign in to your document workspace.
             </p>
             <div className="mt-6">
-              <AuthForm mode="login" />
+              <AuthForm
+                mode="login"
+                signupEnabled={signupMode() !== "closed"}
+                demoEnabled={demoEnabled()}
+              />
             </div>
           </div>
           <p className="mt-4 text-center text-[11.5px] text-ink-400">
-            Demo credentials are created by the seed script. Change the passwords before using a
-            real deployment.
+            Need help? <Link href="/contact" className="font-medium text-brand-600 hover:text-brand-700">Contact support</Link>
           </p>
         </div>
       </main>

@@ -35,6 +35,20 @@ export async function POST(
     doc.pages
   );
 
+  if (auth.user.role === "demo") {
+    return NextResponse.json({
+      question: {
+        id: `demo-${crypto.randomUUID()}`,
+        question: parsed.data.question,
+        answer: result.answer,
+        provider: result.provider,
+        citations: result.citations,
+        createdAt: new Date().toISOString(),
+        userName: auth.user.name,
+      },
+    });
+  }
+
   const saved = await prisma.question.create({
     data: {
       documentId: doc.id,

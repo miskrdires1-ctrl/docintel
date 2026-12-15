@@ -1,5 +1,6 @@
 import type { User } from "@prisma/client";
 import { prisma } from "./db";
+import { seesAllDocuments } from "./auth";
 import { parseFields } from "./types";
 import { parseDateValue, parseMoney } from "./validation";
 
@@ -234,7 +235,7 @@ function detectDocType(question: string) {
 
 export async function askInsights(rawQuestion: string, user: User): Promise<InsightResult> {
   const question = rawQuestion.trim();
-  const scope = user.role === "admin" ? {} : { ownerId: user.id };
+  const scope = seesAllDocuments(user) ? {} : { ownerId: user.id };
 
   const rows = await prisma.document.findMany({
     where: { ...scope, status: "ready" },
@@ -290,7 +291,7 @@ export async function askInsights(rawQuestion: string, user: User): Promise<Insi
     list.slice(0, limit).map((doc) => ({ id: doc.id, filename: doc.filename }));
 
   if (/duplicate/.test(q)) {
-    const scopeWhere = user.role === "admin" ? {} : { ownerId: user.id };
+    const scopeWhere = seesAllDocuments(user) ? {} : { ownerId: user.id };
     const dupes = await prisma.document.findMany({
       where: { ...scopeWhere, status: "ready", duplicateOfId: { not: null } },
       select: { id: true, filename: true },

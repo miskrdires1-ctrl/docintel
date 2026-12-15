@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, seesAllDocuments } from "@/lib/auth";
 import { listDocuments } from "@/lib/documents";
 import { storageKind } from "@/lib/storage";
 import { PageHeader } from "@/components/page-header";
@@ -12,6 +12,7 @@ export default async function DocumentsPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
+  const isDemo = user.role === "demo";
   const [docs, kind] = await Promise.all([
     listDocuments(user, { limit: 100 }),
     storageKind(),
@@ -23,9 +24,13 @@ export default async function DocumentsPage() {
         title="Documents"
         description="Upload PDFs and scans, then review extracted data, summaries and answers."
       />
-      <Uploader direct={kind === "r2"} />
+      {!isDemo && <Uploader direct={kind === "r2"} />}
       <div className="mt-6">
-        <DocumentsTable initialDocs={docs} isAdmin={user.role === "admin"} />
+        <DocumentsTable
+          initialDocs={docs}
+          isAdmin={seesAllDocuments(user)}
+          readOnly={isDemo}
+        />
       </div>
     </div>
   );

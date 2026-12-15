@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ShieldCheck, UserRound } from "lucide-react";
 import { prisma } from "@/lib/db";
@@ -60,7 +61,11 @@ export default async function AccountPage() {
                   ) : (
                     <UserRound size={12} />
                   )}
-                  {profile.role === "admin" ? "Administrator" : "Member"}
+                  {profile.role === "admin"
+                    ? "Administrator"
+                    : profile.role === "demo"
+                      ? "Demo visitor"
+                      : "Member"}
                 </span>
               </dd>
             </div>
@@ -85,12 +90,33 @@ export default async function AccountPage() {
           <p className="mt-4 rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2.5 text-[11.5px] leading-relaxed text-ink-500">
             {profile.role === "admin"
               ? "As an administrator you can see every document, manage roles and edit extraction templates."
-              : "As a member you can upload and query your own documents. Ask an administrator for role changes."}
+              : profile.role === "demo"
+                ? "You are exploring the read-only demo workspace. Create an account to upload documents and make changes."
+                : "As a member you can upload and query your own documents. Ask an administrator for role changes."}
           </p>
         </div>
 
         <div>
-          <PasswordForm />
+          {profile.role === "demo" ? (
+            <div className="card p-5">
+              <h2 className="text-[14px] font-semibold text-ink-900">Read-only demo access</h2>
+              <p className="mt-1.5 text-[12.5px] leading-relaxed text-ink-500">
+                The demo workspace lets you browse seeded documents, search, ask questions and
+                export data. Uploading, editing, reviewing and commenting are disabled so every
+                visitor sees the same workspace.
+              </p>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Link href="/signup" className="btn-primary">
+                  Create an account
+                </Link>
+                <Link href="/login" className="btn-secondary">
+                  Sign in
+                </Link>
+              </div>
+            </div>
+          ) : (
+            <PasswordForm />
+          )}
         </div>
       </div>
     </div>

@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import type { User } from "@prisma/client";
+import { seesAllDocuments } from "./auth";
 import { prisma } from "./db";
 
 export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
@@ -69,7 +70,7 @@ export async function findHashDuplicate(
 ): Promise<string | null> {
   const duplicate = await prisma.document.findFirst({
     where: {
-      ...(user.role === "admin" ? {} : { ownerId: user.id }),
+      ...(seesAllDocuments(user) ? {} : { ownerId: user.id }),
       fileHash,
       id: { not: excludeId },
       status: { not: "failed" },

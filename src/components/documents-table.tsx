@@ -72,9 +72,11 @@ function SortHeader({
 export function DocumentsTable({
   initialDocs,
   isAdmin,
+  readOnly = false,
 }: {
   initialDocs: DocListItem[];
   isAdmin: boolean;
+  readOnly?: boolean;
 }) {
   const router = useRouter();
   const [docs, setDocs] = useState(initialDocs);
@@ -372,19 +374,21 @@ export function DocumentsTable({
               )}
               JSON
             </button>
-            <button
-              type="button"
-              className="btn-danger py-1.5 text-[12px]"
-              disabled={busy !== null}
-              onClick={bulkDelete}
-            >
-              {busy === "delete" ? (
-                <Loader2 size={13} className="animate-spin" />
-              ) : (
-                <Trash2 size={13} />
-              )}
-              Delete
-            </button>
+            {!readOnly && (
+              <button
+                type="button"
+                className="btn-danger py-1.5 text-[12px]"
+                disabled={busy !== null}
+                onClick={bulkDelete}
+              >
+                {busy === "delete" ? (
+                  <Loader2 size={13} className="animate-spin" />
+                ) : (
+                  <Trash2 size={13} />
+                )}
+                Delete
+              </button>
+            )}
             <button
               type="button"
               className="px-2 py-1.5 text-[12px] text-ink-500 hover:text-ink-800"

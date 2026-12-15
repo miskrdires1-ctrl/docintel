@@ -73,12 +73,14 @@ export function DetailTabs({
   activities,
   comments: initialComments,
   duplicate,
+  readOnly = false,
 }: {
   doc: DocDetail;
   questions: QuestionItem[];
   activities: ActivityItem[];
   comments: CommentItem[];
   duplicate: { id: string; filename: string } | null;
+  readOnly?: boolean;
 }) {
   const router = useRouter();
   const [tab, setTab] = useState<TabKey>("overview");
@@ -88,6 +90,7 @@ export function DetailTabs({
   const [error, setError] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
+  const [summary, setSummary] = useState(doc.summary);
   const [fields, setFields] = useState<Record<string, string>>(doc.fields);
   const [fieldMeta, setFieldMeta] = useState<Record<string, FieldMeta>>(doc.fieldsMeta);
   const [issues, setIssues] = useState<DocIssue[]>(doc.issues);
@@ -123,6 +126,10 @@ export function DetailTabs({
   }, [questions]);
 
   useEffect(() => {
+    setSummary(doc.summary);
+  }, [doc.summary]);
+
+  useEffect(() => {
     setFields(doc.fields);
     setFieldMeta(doc.fieldsMeta);
     setIssues(doc.issues);
@@ -145,6 +152,7 @@ export function DetailTabs({
       setFieldError(data.error ?? "Could not save changes.");
       return false;
     }
+    setSummary(data.document.summary);
     setFields(data.document.fields);
     setFieldMeta(data.document.fieldsMeta);
     setIssues(data.document.issues);
@@ -321,6 +329,7 @@ export function DetailTabs({
                   <ReviewBadge status={reviewStatus} />
                   <span className="text-[11.5px] text-ink-400">Review status</span>
                 </div>
+                {!readOnly && (
                 <div className="flex flex-wrap items-center gap-1">
                   <button
                     type="button"
@@ -356,6 +365,7 @@ export function DetailTabs({
                     <X size={14} /> Reject
                   </button>
                 </div>
+                )}
               </section>
             )}
 
@@ -400,10 +410,10 @@ export function DetailTabs({
 
             <section>
               <h3 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-400">
-                <Sparkles size={13} /> AI summary
+                <Sparkles size={13} /> Summary
               </h3>
               <div className="mt-2 rounded-lg border border-brand-100 bg-brand-50/50 px-4 py-3.5 text-[13.5px] leading-relaxed text-ink-700">
-                {doc.summary ??
+                {summary ??
                   (doc.status === "processing"
                     ? "The summary will appear as soon as processing finishes."
                     : "No summary was generated for this document.")}
@@ -415,7 +425,7 @@ export function DetailTabs({
                 <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-400">
                   Extracted fields
                 </h3>
-                {ready && !addingField && (
+                {ready && !addingField && !readOnly && (
                   <button
                     type="button"
                     onClick={() => {
@@ -466,7 +476,7 @@ export function DetailTabs({
                                 {Math.round(meta.confidence * 100)}%
                               </span>
                             ) : null}
-                            {ready && !editing && (
+                            {ready && !editing && !readOnly && (
                               <button
                                 type="button"
                                 title="Edit field"
@@ -632,19 +642,22 @@ export function DetailTabs({
                       className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-[11.5px] font-medium text-ink-600"
                     >
                       {tag.name}
-                      <button
-                        type="button"
-                        title="Remove tag"
-                        disabled={savingTags}
-                        onClick={() =>
-                          void saveTags(tags.filter((item) => item.id !== tag.id).map((item) => item.name))
-                        }
-                        className="text-ink-400 hover:text-ink-800"
-                      >
-                        <X size={11} />
-                      </button>
+                      {!readOnly && (
+                        <button
+                          type="button"
+                          title="Remove tag"
+                          disabled={savingTags}
+                          onClick={() =>
+                            void saveTags(tags.filter((item) => item.id !== tag.id).map((item) => item.name))
+                          }
+                          className="text-ink-400 hover:text-ink-800"
+                        >
+                          <X size={11} />
+                        </button>
+                      )}
                     </span>
                   ))}
+                  {!readOnly && (
                   <form
                     onSubmit={(event) => {
                       event.preventDefault();
@@ -661,6 +674,7 @@ export function DetailTabs({
                       className="input w-28 py-1 text-[11.5px]"
                     />
                   </form>
+                  )}
                 </div>
               </section>
             )}
@@ -739,7 +753,7 @@ export function DetailTabs({
                           </div>
                         )}
                         <p className="mt-1.5 text-[10.5px] text-ink-400">
-                          {message.provider === "openai" ? "LLM" : "Mock AI"} ·{" "}
+                          {message.provider === "openai" ? "LLM" : "Offline analyzer"} ·{" "}
                           {message.userName ?? "System"} · {timeAgo(message.createdAt)}
                         </p>
                       </div>
@@ -835,6 +849,7 @@ export function DetailTabs({
               </p>
             )}
 
+            {!readOnly && (
             <form
               onSubmit={(event) => {
                 event.preventDefault();
@@ -860,6 +875,12 @@ export function DetailTabs({
                 {commenting ? <Loader2 size={15} className="animate-spin" /> : <Send size={16} />}
               </button>
             </form>
+            )}
+            {readOnly && (
+              <p className="mt-4 rounded-lg border border-dashed border-slate-200 px-4 py-3 text-center text-[12.5px] text-ink-400">
+                Comments are disabled in the demo workspace.
+              </p>
+            )}
           </div>
         )}
 

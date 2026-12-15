@@ -79,7 +79,8 @@ export default async function DocumentDetailPage({
   });
 
   if (!doc || !canAccessDocument(user, doc)) notFound();
-  await logViewOnce(user.id, doc.id);
+  const readOnly = user.role === "demo";
+  if (!readOnly) await logViewOnce(user.id, doc.id);
 
   let duplicate: { id: string; filename: string } | null = null;
   if (doc.duplicateOfId) {
@@ -175,16 +176,17 @@ export default async function DocumentDetailPage({
           >
             <Braces size={15} /> JSON
           </a>
-          {(doc.status === "failed" ||
-            doc.status === "processing" ||
-            doc.reviewStatus === "needs_review" ||
-            doc.truncated) && (
-            <ReprocessButton
-              documentId={doc.id}
-              variant={doc.status === "failed" ? "primary" : "secondary"}
-            />
-          )}
-          <DeleteButton documentId={doc.id} />
+          {!readOnly &&
+            (doc.status === "failed" ||
+              doc.status === "processing" ||
+              doc.reviewStatus === "needs_review" ||
+              doc.truncated) && (
+              <ReprocessButton
+                documentId={doc.id}
+                variant={doc.status === "failed" ? "primary" : "secondary"}
+              />
+            )}
+          {!readOnly && <DeleteButton documentId={doc.id} />}
         </div>
       </div>
 
@@ -268,6 +270,7 @@ export default async function DocumentDetailPage({
           activities={activities}
           comments={comments}
           duplicate={duplicate}
+          readOnly={readOnly}
         />
       </div>
     </div>

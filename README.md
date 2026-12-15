@@ -46,7 +46,7 @@ Demo accounts created by the seed:
 | Administrator | `admin@docintel.local` | `Admin12345!` |
 | Member        | `alex@docintel.local`  | `Member12345!` |
 
-Change these before any real deployment. Login page has one-click fill buttons for both.
+These accounts are for local development only. Change them (or reset the database) before any real deployment. Public visitors can also open the read-only demo workspace with seeded documents without needing credentials.
 
 ## How to see it
 
@@ -82,6 +82,11 @@ See `.env.example`. Everything except `DATABASE_URL` and `APP_URL` is optional.
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | Cloudflare R2 storage. Without these, files go to `data/uploads` and uploads use the multipart route |
 | `OCR_MAX_PAGES` | Page cap for OCR of scanned PDFs (default `5`); extra pages set the truncated flag |
 | `WEBHOOK_URL`, `WEBHOOK_SECRET` | Optional webhook receiver for `document.processed` / `document.failed`; the secret enables HMAC-SHA256 signing |
+| `SIGNUP_MODE` | `open` (default), `allowlist` or `closed` — controls `/signup` and `POST /api/auth/signup` |
+| `SIGNUP_ALLOWLIST` | Comma-separated emails or `@domain` entries allowed to sign up when `SIGNUP_MODE=allowlist` |
+| `SIGNUP_MAX_USERS` | Optional total account cap enforced at sign-up |
+| `DEMO_ENABLED` | Set to `false` to disable the read-only demo workspace and its buttons |
+| `CONTACT_EMAIL` | Optional support email shown on the `/contact` page |
 
 Health check: `GET /api/health` reports storage kind (`local`/`r2`) and AI mode (`mock`/`llm`).
 
@@ -114,5 +119,7 @@ data/              local uploads, tessdata cache, SQLite file (gitignored)
 - **AI:** mock mode is deterministic and good enough to demo, but real summarization/answering quality comes from a configured LLM.
 - **Deferred roadmap items:** streaming Q&A responses, pgvector/tsvector indexes, folders, invites/sharing/assignee, API keys, email-to-upload, column-mapping presets, click-field→page highlight, OCR preprocessing with sharp and extra OCR languages (Arabic, Amharic). Field metadata, line items and issues are stored as JSON columns on `Document` rather than separate tables; `Comment`, `Tag` and `DocTemplate` are real tables.
 - **Search:** substring matching with simple scoring — no stemming or fuzzy matching. Saved searches are stored in the browser only.
-- **Security:** MVP-grade sessions (DB-backed, httpOnly cookies), bcrypt passwords, magic-byte upload validation, per-document authorization, signed-out other sessions on password change. There is no email-based password reset, invite flow, rate limiting or CSRF token — add those before exposing to the public internet.
+- **Demo workspace:** `POST /api/auth/demo` signs visitors into a shared `demo` role user (`demo@docintel.local`) that can read every seeded document, search, ask questions and export; uploads, edits, reviews, comments, templates and password changes are rejected with 403 and demo questions are not persisted.
+- **Public pages:** `/` landing page (SEO + Open Graph image `/og.png`, favicon `/favicon.svg`), `/privacy`, `/terms`, `/contact`.
+- **Security:** DB-backed httpOnly sessions, bcrypt passwords, magic-byte upload validation, per-document authorization, signed-out other sessions on password change, sign-up modes (`open` / `allowlist` / `closed`) and in-memory rate limits on login, sign-up and demo endpoints (per instance — use a shared store behind multiple instances). There is no email-based password reset, email verification or CSRF token yet.
 - **Uploaded files** are served only through an authenticated proxy route (`/api/documents/[id]/file`); the storage bucket/directory is never public.

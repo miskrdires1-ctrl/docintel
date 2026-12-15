@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import crypto from "node:crypto";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { badRequest, requireApiUser } from "@/lib/api";
+import { badRequest, requireApiWriter } from "@/lib/api";
 import { presignPut, r2Config } from "@/lib/storage";
 import { MAX_FILES, MAX_UPLOAD_BYTES, guessContentType } from "@/lib/upload";
 import { sanitizeFilename } from "@/lib/utils";
@@ -13,7 +13,7 @@ const schema = z.object({
 });
 
 export async function POST(request: Request) {
-  const auth = await requireApiUser();
+  const auth = await requireApiWriter();
   if (!auth.user) return auth.response;
 
   const parsed = schema.safeParse(await request.json().catch(() => null));

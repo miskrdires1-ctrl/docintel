@@ -7,8 +7,18 @@ import {
   signupSchema,
 } from "@/lib/auth";
 import { badRequest } from "@/lib/api";
+import { checkSignupPolicy } from "@/lib/signup-policy";
+import { clientIp, rateLimit } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
+  const limit = rateLimit(`signup:${clientIp(request)}`, 5, 60 * 60 * 1000);
+  if (!limit.ok) {
+    return NextResponse.json(
+      { error: "Too many sign-up attempts. Try again later." },
+      { status: 429, headers: { "Retry-After": String(limit.retryAfterSec) } }
+    );
+  }
+
   const body = await request.json().catch(() => null);
   const parsed = signupSchema.safeParse(body);
   if (!parsed.success) {
@@ -18,6 +28,12 @@ export async function POST(request: Request) {
   }
 
   const email = parsed.data.email.toLowerCase();
+  const count = await prisma.user.count();
+  const policy = checkSignupPolicy(email, count);
+  if (!policy.allowed) {
+    return NextResponse.json({ error: policy.reason }, { status: 403 });
+  }
+
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) {
     return NextResponse.json(
@@ -26,7 +42,6 @@ export async function POST(request: Request) {
     );
   }
 
-  const count = await prisma.user.count();
   const user = await prisma.user.create({
     data: {
       email,

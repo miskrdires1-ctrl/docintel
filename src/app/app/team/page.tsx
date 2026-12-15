@@ -24,6 +24,7 @@ export default async function TeamPage() {
   if (user.role !== "admin") redirect("/app");
 
   const users = await prisma.user.findMany({
+    where: { role: { not: "demo" } },
     orderBy: { createdAt: "asc" },
     select: {
       id: true,

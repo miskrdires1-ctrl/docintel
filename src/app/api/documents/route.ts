@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import crypto from "node:crypto";
 import { prisma } from "@/lib/db";
-import { requireApiUser, badRequest } from "@/lib/api";
+import { badRequest, requireApiUser, requireApiWriter } from "@/lib/api";
 import { putObject } from "@/lib/storage";
 import { scheduleProcessing } from "@/lib/process";
 import { logActivity } from "@/lib/audit";
@@ -32,7 +32,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const auth = await requireApiUser();
+  const auth = await requireApiWriter();
   if (!auth.user) return auth.response;
   const user = auth.user;
 

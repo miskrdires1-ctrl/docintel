@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { badRequest, notFound, requireApiUser } from "@/lib/api";
+import { badRequest, notFound, requireApiUser, requireApiWriter } from "@/lib/api";
 import { canAccessDocument } from "@/lib/auth";
 import { deleteObject } from "@/lib/storage";
 import { logActivity, logViewOnce } from "@/lib/audit";
@@ -14,7 +14,8 @@ import {
   type FieldMeta,
 } from "@/lib/types";
 import { failStaleProcessing } from "@/lib/documents";
-import { DOC_TYPES } from "@/lib/constants";
+import { DOC_TYPES, type DocType } from "@/lib/constants";
+import { aiConfigured, buildSummaryForFields } from "@/lib/ai";
 import { loadTemplates, revalidateFields } from "@/lib/templates";
 
 const detailInclude = {
@@ -43,7 +44,7 @@ export async function GET(
 
   const doc = await prisma.document.findUnique({ where: { id }, include: detailInclude });
   if (!doc || !canAccessDocument(auth.user, doc)) return notFound("Document not found.");
-  await logViewOnce(auth.user.id, doc.id);
+  if (auth.user.role !== "demo") await logViewOnce(auth.user.id, doc.id);
 
   return NextResponse.json({
     document: serializeDoc(doc),
@@ -92,7 +93,7 @@ export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireApiUser();
+  const auth = await requireApiWriter();
   if (!auth.user) return auth.response;
   const { id } = await params;
 
@@ -158,9 +159,15 @@ export async function PATCH(
     ? Array.from(new Set(input.tags.map((tag) => tag.trim().toLowerCase()).filter(Boolean)))
     : undefined;
 
+  const summary =
+    changedFields.length > 0 && !aiConfigured()
+      ? buildSummaryForFields(docType as DocType, fields, doc.text)
+      : doc.summary;
+
   const updated = await prisma.document.update({
     where: { id },
     data: {
+      summary,
       fieldsJson: JSON.stringify(fields),
       fieldsMetaJson: JSON.stringify(fieldMeta),
       issuesJson: JSON.stringify(revalidated.issues),
@@ -209,7 +216,7 @@ export async function DELETE(
   _request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireApiUser();
+  const auth = await requireApiWriter();
   if (!auth.user) return auth.response;
   const { id } = await params;
 

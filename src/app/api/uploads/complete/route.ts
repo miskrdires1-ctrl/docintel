@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { badRequest, notFound, requireApiUser } from "@/lib/api";
+import { badRequest, notFound, requireApiWriter } from "@/lib/api";
 import { deleteObject, getObject } from "@/lib/storage";
 import { scheduleProcessing } from "@/lib/process";
 import { logActivity } from "@/lib/audit";
@@ -16,7 +16,7 @@ import {
 const schema = z.object({ documentId: z.string().min(1) });
 
 export async function POST(request: Request) {
-  const auth = await requireApiUser();
+  const auth = await requireApiWriter();
   if (!auth.user) return auth.response;
 
   const parsed = schema.safeParse(await request.json().catch(() => null));

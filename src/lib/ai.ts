@@ -175,6 +175,17 @@ function finalizeAnalysis(params: {
   };
 }
 
+export function buildSummaryForFields(
+  docType: DocType,
+  fields: Record<string, string>,
+  text: string
+) {
+  const cleaned = { ...fields };
+  if (cleaned.partyA && cleaned.partyB) delete cleaned.vendor;
+  if (docType !== "contract") delete cleaned.fee;
+  return buildMockSummary(docType, cleaned, text);
+}
+
 function buildMockResult(
   text: string,
   filename: string,

@@ -32,12 +32,14 @@ export async function GET(
   const base =
     (sanitizeFilename(doc.filename.replace(/\.[^.]+$/, "")) || "document") + "-extract";
 
-  await logActivity({
-    documentId: doc.id,
-    userId: auth.user.id,
-    type: "exported",
-    meta: { format },
-  });
+  if (auth.user.role !== "demo") {
+    await logActivity({
+      documentId: doc.id,
+      userId: auth.user.id,
+      type: "exported",
+      meta: { format },
+    });
+  }
 
   if (format === "json") {
     return new NextResponse(JSON.stringify(buildJson(doc, doc.owner?.name), null, 2), {

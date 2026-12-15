@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, seesAllDocuments } from "@/lib/auth";
 import { PageHeader } from "@/components/page-header";
 import { SearchClient } from "@/components/search-client";
 
@@ -20,7 +20,7 @@ export default async function SearchPage({
         title="Search"
         description="Full-text search across the documents in your workspace."
       />
-      <SearchClient initialQuery={q ?? ""} isAdmin={user.role === "admin"} />
+      <SearchClient initialQuery={q ?? ""} isAdmin={seesAllDocuments(user)} />
     </div>
   );
 }

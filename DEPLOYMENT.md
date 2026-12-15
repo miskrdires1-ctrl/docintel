@@ -91,7 +91,7 @@ The project is Vercel-ready and runs at **https://docintel-pi.vercel.app** with 
    ```
 4. Deploy: `vercel deploy --prod` (or connect the GitHub repo for auto-deploys).
 
-Build/runtime adaptations already in the repo: `scripts/prisma-generate.mjs` selects the Postgres schema automatically when `DATABASE_URL` starts with `postgres`. On Vercel, uploads are processed in the background with `after()` from the upload route (the route sets `maxDuration = 120`), and the browser uploads directly to R2 via a presigned PUT URL (`/api/uploads/presign` → PUT → `/api/uploads/complete`) so the 4.5 MB body limit of the multipart route no longer caps file size. The OCR worker caches to `/tmp` and the gzipped English traineddata plus `tesseract.js-core` wasm are traced into the upload function via `outputFileTracingIncludes`; secure cookies are derived from Vercel's URL env vars. Optional environment variables: `OCR_MAX_PAGES` (OCR page cap, default 5), `WEBHOOK_URL` / `WEBHOOK_SECRET` (`document.processed` / `document.failed` webhooks with HMAC-SHA256 `X-DocIntel-Signature`).
+Build/runtime adaptations already in the repo: `scripts/prisma-generate.mjs` selects the Postgres schema automatically when `DATABASE_URL` starts with `postgres`. On Vercel, uploads are processed in the background with `after()` from the upload route (the route sets `maxDuration = 120`), and the browser uploads directly to R2 via a presigned PUT URL (`/api/uploads/presign` → PUT → `/api/uploads/complete`) so the 4.5 MB body limit of the multipart route no longer caps file size. The OCR worker caches to `/tmp` and the gzipped English traineddata plus `tesseract.js-core` wasm are traced into the upload function via `outputFileTracingIncludes`; secure cookies are derived from Vercel's URL env vars. Optional environment variables: `OCR_MAX_PAGES` (OCR page cap, default 5), `WEBHOOK_URL` / `WEBHOOK_SECRET` (`document.processed` / `document.failed` webhooks with HMAC-SHA256 `X-DocIntel-Signature`), `SIGNUP_MODE` (`open` / `allowlist` / `closed`), `SIGNUP_ALLOWLIST`, `SIGNUP_MAX_USERS`, `DEMO_ENABLED` (set `false` to turn off the read-only demo workspace), `CONTACT_EMAIL` (shown on `/contact`). The live deployment sets `SIGNUP_MODE=closed` and relies on the read-only demo workspace (`POST /api/auth/demo`, role `demo`).
 
 Vercel limits to know: multipart request bodies stay up to **4.5 MB** on Hobby (the UI uses direct-to-R2 presigned uploads when R2 is configured), background processing (OCR + AI + validation) must finish inside the 120 s `maxDuration`, and documents stuck in `processing` for over 5 minutes are marked failed (and can be reprocessed or deleted).
 
@@ -116,8 +116,9 @@ Without `AI_API_KEY` the deterministic mock provider is used — the app remains
 - [ ] `DATABASE_URL` points at managed PostgreSQL with backups.
 - [ ] Persistent volume for `data/` mounted (uploads + `data/tessdata`), or R2 configured.
 - [ ] Run **one** app instance for self-hosted setups (processing queue is in-process). On Vercel serverless, `after()` handles background processing per request.
-- [ ] Consider rate limiting and CSRF protection before public exposure (none included).
+- [ ] Choose `SIGNUP_MODE` (`closed` or `allowlist` for private deployments) and `DEMO_ENABLED`; in-memory rate limits guard login/signup/demo per instance, add a shared limiter and CSRF protection for larger public exposure.
 - [ ] `GET /api/health` returns `ok`, expected `storage` and `ai` mode.
+- [ ] `/privacy`, `/terms` and `/contact` reflect your operator details (`CONTACT_EMAIL`).
 
 ## Architecture notes
 

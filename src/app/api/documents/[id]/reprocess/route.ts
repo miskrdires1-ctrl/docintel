@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { badRequest, notFound, requireApiUser } from "@/lib/api";
+import { badRequest, notFound, requireApiWriter } from "@/lib/api";
 import { canAccessDocument } from "@/lib/auth";
 import { failStaleProcessing } from "@/lib/documents";
 import { scheduleProcessing } from "@/lib/process";
@@ -10,7 +10,7 @@ export async function POST(
   _request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireApiUser();
+  const auth = await requireApiWriter();
   if (!auth.user) return auth.response;
   const { id } = await params;
 
